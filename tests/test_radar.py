@@ -2111,3 +2111,19 @@ def test_other_devices_are_locked_out_until_a_strong_password_is_set(env, monkey
     monkeypatch.setattr(config, "APP_PASSWORD", "a-long-strong-passphrase")
     r = c.get("/", environ_base=phone)
     assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+def test_a_phone_via_tailscale_serve_is_not_mistaken_for_this_pc(env, monkeypatch):
+    """Tailscale Serve connects from 127.0.0.1 but adds the visitor's identity: that's another device."""
+    from radar import config
+    from radar.web import app
+    c = app.test_client()
+    via_serve = {"Tailscale-User-Login": "someone@example.com", "Tailscale-User-Name": "Phone"}
+    monkeypatch.setattr(config, "APP_PASSWORD", "")
+    assert c.get("/").status_code == 200                                  # this PC, direct
+    r = c.get("/", headers=via_serve)                                     # phone through Serve
+    assert r.status_code == 503 and "no APP_PASSWORD" in r.get_data(as_text=True)
+    assert c.get("/", headers={"X-Forwarded-For": "100.64.0.9"}).status_code == 503   # any other proxy
+    monkeypatch.setattr(config, "APP_PASSWORD", "a-long-strong-passphrase")
+    r = c.get("/", headers=via_serve)
+    assert r.status_code == 302 and "/login" in r.headers["Location"]       # strong password: normal login

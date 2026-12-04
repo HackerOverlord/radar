@@ -75,6 +75,16 @@ def auth_enabled():
     return bool(config.APP_PASSWORD)
 
 
+# Headers a proxy adds when it passes on someone else's request. Tailscale Serve (HTTPS for your phone)
+# connects to Radar from this PC, so without checking these a phone would look like the PC itself.
+PROXY_HEADERS = ("Tailscale-User-Login", "Tailscale-User-Name", "X-Forwarded-For", "X-Real-IP", "Forwarded")
+
+
+def from_this_pc():
+    """True only for a request made directly on the computer Radar runs on (not passed on by a proxy)."""
+    return request.remote_addr in ("127.0.0.1", "::1") and not any(request.headers.get(h) for h in PROXY_HEADERS)
+
+
 WEAK_PASSWORDS = {"change-me", "changeme", "change_me", "password", "radar", "admin", "letmein", "123456"}
 
 
@@ -95,7 +105,7 @@ def require_password_when_reachable():
     """Your own PC can use Radar without a password. Anything else (a phone over Tailscale, a server
     on the internet) only gets in once a real password is set, so nobody can stumble on an open Radar
     and use your AI keys."""
-    if request.remote_addr in ("127.0.0.1", "::1") or request.path.startswith("/static/"):
+    if from_this_pc() or request.path.startswith("/static/"):
         return None
     problem = password_problem()
     if problem:
@@ -530,7 +540,7 @@ def notifications():
     return render_template("notifications.html", devices=devices, cats=webpush.ALL_CATEGORIES,
                            secure=secure, tz=config.TIMEZONE, pc_label=pc_label,
                            desktop_app=bool(os.environ.get("RADAR_DESKTOP"))
-                           and request.remote_addr in ("127.0.0.1", "::1"))
+                           and from_this_pc())
 
 
 @app.get("/push/key")
@@ -544,7 +554,7 @@ def push_key():
 @login_required
 def desktop_browser_settings():
     """Desktop app only, and only from this PC: open the notification settings of Radar's window."""
-    if not os.environ.get("RADAR_DESKTOP") or request.remote_addr not in ("127.0.0.1", "::1"):
+    if not os.environ.get("RADAR_DESKTOP") or not from_this_pc():
         abort(404)
     from . import desktop
     return jsonify(ok=desktop.open_browser_settings())

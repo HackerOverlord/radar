@@ -44,8 +44,8 @@ It runs on your own computer, with free AI plans, and keeps your keys and data o
    (2–4 minutes).
 2. Move `dist\Radar` somewhere permanent (e.g. `Documents\Radar`) and make a shortcut to `Radar.exe`.
 3. Run it. Radar lives in the tray next to the clock. On first run it creates your settings file at
-   `%LOCALAPPDATA%\Radar\.env`: open it from the tray (**Settings**) and add your free API keys
-   (see below), then restart Radar.
+   `%LOCALAPPDATA%\Radar\.env`: open it from the tray (**Settings**), add your free API keys
+   (at least an NVIDIA key, see [API keys you'll need](#api-keys-youll-need)), then restart Radar.
 
 Windows may show "Windows protected your PC" (the app isn't code-signed): **More info → Run anyway**.
 
@@ -64,29 +64,45 @@ cp .env.example .env          # add your API keys and a strong APP_PASSWORD
 docker compose up -d --build  # then open http://localhost:8000
 ```
 
-## Free AI keys
+## API keys you'll need
 
-Radar works with free plans. Add whichever you have to `.env`; more providers means more daily capacity.
+Radar doesn't come with any AI access of its own: **each person creates their own free API keys** and
+puts them in their own `.env` file. Your keys stay on your computer and are never shared or uploaded.
 
-| Provider | Used for (by default) | Get a key |
-|---|---|---|
-| **NVIDIA** (Nemotron models) | Scoring, agent team, recaps | build.nvidia.com → Get API Key (free use is for testing/evaluation under NVIDIA's terms) |
-| **Groq** | Council, agent team | console.groq.com/keys |
-| **Google Gemini** | Council | aistudio.google.com |
+**Needed: an NVIDIA key.** Radar's default setup does most of its AI work on NVIDIA's free Nemotron
+models: scoring stories, the agent team and your spoken recaps. Without any AI key, Radar still collects
+news, but it can only sort stories with simple keyword rules: no AI scores, summaries or recaps.
 
-Optional: xAI, OpenRouter, Mistral (paid), or a local **Ollama** model (unlimited). Models are written as
-`provider:model`; ids a provider no longer offers are detected and skipped. The **Health** page shows
-which models are working, today's budget, and anything that's failing.
+**Recommended: Groq and Google Gemini keys.** They're free too, and they make up the rest of the
+multi-model council (so stories get independent opinions from different vendors), plus they add extra
+daily capacity when NVIDIA is busy.
+
+| Key | `.env` setting | Needed? | Used for | Get one (free) |
+|---|---|---|---|---|
+| **NVIDIA** | `NVIDIA_API_KEY` | **Yes** | Scoring, agent team, recaps, council | build.nvidia.com → Get API Key |
+| **Groq** | `GROQ_API_KEY` | Recommended | Council, agent team | console.groq.com/keys |
+| **Google Gemini** | `GEMINI_API_KEY` | Recommended | Council | aistudio.google.com |
+| YouTube Data API | `YOUTUBE_API_KEY` | Optional | Lets the agent team search YouTube for security videos | console.cloud.google.com → enable "YouTube Data API v3" → create a key (restrict it to that API) |
+| GitHub token | `GITHUB_TOKEN` | Optional | More GitHub advisory checks per hour (no permissions needed) | github.com → Settings → Developer settings |
+
+Also supported if you have them: xAI, OpenRouter, Mistral (paid) or a local **Ollama** model (unlimited).
+Models are written as `provider:model`; ids a provider no longer offers are detected and skipped.
+
+Free plans have daily limits, and each provider has its own terms (NVIDIA's free use, for example, is for
+testing and evaluation). Radar tracks every model's daily allowance and paces its work so it lasts until
+midnight. The **Health** page shows which models are working, today's budget, and anything that's failing.
 
 ## Using it from your phone
 
-Radar is an installable web app. The easy, private way is **Tailscale** (free): install it on the
-computer running Radar and on your phone, set a strong `APP_PASSWORD`, then open Radar's Tailscale
-address on the phone and choose *Add to Home Screen*. Enable alerts for the phone on the **Alerts** page.
+Radar is an installable web app, so your phone can be a screen for the Radar running on your computer:
+feed, recaps, voice questions and push alerts all work there. The easy, private way is **Tailscale**
+(free): only your own devices can reach Radar, and it's never exposed to the internet.
 
-The catch: the computer running Radar has to be on. For 24/7 use, run the Docker version on an
-always-on machine (a small VPS, Oracle Cloud's free tier, a Raspberry Pi) on your tailnet, with HTTPS
-(e.g. `tailscale serve --bg 8000`) and `COOKIE_SECURE=1`.
+📱 **Step-by-step guide: [docs/phone-setup.md](docs/phone-setup.md)**
+
+The catch: the computer running Radar has to be on and awake. For 24/7 access, run the Docker version
+on an always-on machine (a small VPS, Oracle Cloud's free tier, a Raspberry Pi) on your tailnet and
+follow the same guide.
 
 ## Customise
 
