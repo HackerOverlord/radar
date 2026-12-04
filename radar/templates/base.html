@@ -15,7 +15,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='icon.svg') }}" alt="" class="logo">Radar</a>
+    <a class="brand" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='icon.svg') }}" alt="" class="logo"><span class="brand-name">Radar</span></a>
     <div class="top-actions">
       <a class="btn ghost" href="{{ url_for('recap_page') }}" title="Voice recap">🎧<span class="hide-sm"> Recap</span></a>
       <a class="btn ghost" href="{{ url_for('notifications') }}" title="Notifications">🔔<span class="hide-sm"> Alerts</span></a>

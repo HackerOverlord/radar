@@ -419,7 +419,10 @@ def finish_run(run_id, new_items, log_lines):
 
 
 def last_run():
-    return row_to_dict(connect().execute("SELECT * FROM runs ORDER BY id DESC LIMIT 1").fetchone())
+    """The most recent round that has FINISHED (a new one starts every 2 minutes, so the newest is
+    usually still running and has no finish time yet)."""
+    return row_to_dict(connect().execute(
+        "SELECT * FROM runs WHERE finished IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone())
 
 
 def stats():

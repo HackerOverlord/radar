@@ -2127,3 +2127,37 @@ def test_a_phone_via_tailscale_serve_is_not_mistaken_for_this_pc(env, monkeypatc
     monkeypatch.setattr(config, "APP_PASSWORD", "a-long-strong-passphrase")
     r = c.get("/", headers=via_serve)
     assert r.status_code == 302 and "/login" in r.headers["Location"]       # strong password: normal login
+
+
+def test_start_menu_shortcut_points_at_this_radar_exe(env, monkeypatch, tmp_path):
+    import subprocess, sys
+    from radar import desktop
+    calls = []
+    monkeypatch.setattr(desktop, "_on_windows", lambda: True)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Users\Me\Documents\Radar\dist\Radar\Radar.exe")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    desktop.start_menu_shortcut()
+    script = calls[0][-1]
+    assert "Start Menu" in script and "Radar.lnk" in script
+    assert "TargetPath = 'C:\\Users\\Me\\Documents\\Radar\\dist\\Radar\\Radar.exe'" in script
+    # not the Windows app (e.g. running from source, or on Linux): do nothing
+    calls.clear(); monkeypatch.setattr(sys, "frozen", False)
+    desktop.start_menu_shortcut()
+    assert calls == []
+
+
+def test_last_check_ignores_running_round(env):
+    from radar import db
+    done = db.start_run()
+    db.finish_run(done, 3, "ok")
+    db.start_run()  # a new round has started and is still running
+    assert db.last_run()["id"] == done
+    assert db.last_run()["finished"]
+
+
+def test_phone_top_bar_fits(env):
+    css = open("radar/static/style.css").read()
+    m = css[css.index("@media (max-width: 560px)"):]
+    assert ".brand-name { display: none; }" in m and "overflow-x: auto" in m

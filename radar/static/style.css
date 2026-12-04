@@ -129,6 +129,12 @@ html:has(#live-feed) { overflow-anchor: none; }
 
 @media (max-width: 560px) {
   .hide-sm { display: none; }
+  /* phone top bar: logo only, compact icon buttons, and the row scrolls sideways if it still doesn't fit */
+  .topbar { padding-left: 12px; padding-right: 12px; gap: 8px; }
+  .brand-name { display: none; }
+  .top-actions { gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .top-actions::-webkit-scrollbar { display: none; }
+  .top-actions .btn { padding: 8px 10px; flex: 0 0 auto; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   h1 { font-size: 1.2rem; }
   .filters select { max-width: 42%; }

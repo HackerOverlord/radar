@@ -139,6 +139,33 @@ def setup_logging(data):
         sys.stdout = sys.stderr = _ToLog()
 
 
+# --- Start menu ------------------------------------------------------------------------------------------------
+def _on_windows():
+    return os.name == "nt"
+
+
+def start_menu_shortcut():
+    """Put "Radar" in the Start menu, pointing at THIS Radar.exe, so Windows search finds the real app.
+    (Clicking it starts Radar, or opens the window if Radar is already running.) Refreshed on every start,
+    so it follows Radar.exe if you move the folder. Windows app only; failures are just logged."""
+    if not _on_windows() or not getattr(sys, "frozen", False):
+        return
+    try:
+        programs = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+        lnk, exe = programs / "Radar.lnk", Path(sys.executable)
+        q = lambda p: str(p).replace("'", "''")   # PowerShell single-quoted string
+        script = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{q(lnk)}'); "
+                  f"$s.TargetPath = '{q(exe)}'; $s.WorkingDirectory = '{q(exe.parent)}'; "
+                  f"$s.IconLocation = '{q(exe)},0'; $s.Description = 'Radar: AI-security & cybersecurity news'; "
+                  "$s.Save()")
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=30, check=True,
+                       capture_output=True)
+        logging.info("start menu shortcut ready: %s -> %s", lnk, exe)
+    except Exception as exc:   # never stop Radar over a shortcut
+        logging.warning("couldn't create the Start menu shortcut: %s", exc)
+
+
 # --- single instance ----------------------------------------------------------------------------------------
 def already_running():
     import urllib.request
@@ -312,6 +339,7 @@ def main(argv=None):
     server = create_server(app, host=HOST, port=port(), threads=8, ident=APP)
     threading.Thread(target=server.run, daemon=True, name="web").start()
     logging.info("Radar running at %s", url())
+    threading.Thread(target=start_menu_shortcut, daemon=True, name="start-menu").start()
 
     stop = threading.Event()
     if created:
