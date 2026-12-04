@@ -56,7 +56,7 @@ def url(path="/"):
 # --- first run ----------------------------------------------------------------------------------------------
 def _old_project_dirs():
     """Where the earlier Python version of Radar might be: the current folder and the folders above
-    Radar.exe (it's usually built in radar-app\dist\Radar)."""
+    Radar.exe (it's usually built in radar-app/dist/Radar)."""
     here = Path(sys.executable).resolve().parent
     dirs = [Path.cwd(), here, here.parent, here.parent.parent, here.parent.parent.parent]
     seen, out = set(), []

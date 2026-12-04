@@ -1,0 +1,4 @@
+# Settings for the test runner, so plain `pytest` finds Radar's code from the project folder
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
