@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Sign in — Radar{% endblock %}
+{% block body %}
+<form class="login" method="post">
+  <img src="{{ url_for('static', filename='icon.svg') }}" alt="" class="login-logo">
+  <h1>Radar</h1>
+  <label for="pw">Password</label>
+  <input id="pw" type="password" name="password" autocomplete="current-password" required autofocus>
+  <button class="btn">Sign in</button>
+</form>
+{% endblock %}

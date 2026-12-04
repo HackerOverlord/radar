@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Recap · Radar{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='recap.js', v=asset_v) }}" defer></script>{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<section class="hud" id="recap-setup" data-since-last="{{ since_last if since_last is not none else '' }}"
+         data-max="{{ max_minutes }}">
+  <div class="hud-head">
+    <div class="orb" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+    <div>
+      <div class="hud-kicker">RADAR // VOICE RECAP</div>
+      <h1 class="hud-title">What should I brief you on?</h1>
+      <div class="hud-sub">Model: {{ model or "none free right now, so I'll read the summaries as written" }}</div>
+    </div>
+  </div>
+
+  {% if story %}
+  <div class="hud-panel story-pick" id="story-panel" data-story-id="{{ story.id }}">
+    <div class="hud-label">THIS STORY</div>
+    <div class="story-title">{{ story.title|replace('[unconfirmed] ', '') }}</div>
+    <div class="hud-sub">{{ story.source }} · {{ story.published|ago }}</div>
+    <button type="button" class="hud-go small js-story-go" data-id="{{ story.id }}">▶ Recap this story</button>
+  </div>
+  {% endif %}
+
+  <div class="hud-panel">
+    <div class="hud-label">FIND A STORY</div>
+    <form class="find-bar" id="find-form" autocomplete="off">
+      <input type="text" id="find-q" maxlength="200" placeholder="Title or keywords, e.g. Illinois court cyberattack" aria-label="Find a story">
+      <button type="button" class="hud-btn" id="find-mic" title="Say it">🎙</button>
+      <button type="submit" class="hud-btn">Find</button>
+    </form>
+    <p class="hud-status" id="find-status" role="status"></p>
+    <ol class="find-results" id="find-results"></ol>
+  </div>
+
+  <div class="hud-panel past-panel" id="past-panel"{% if not past %} hidden{% endif %}>
+    <div class="hud-label">🕘 PAST RECAPS <span id="past-count">{{ past|length }}</span></div>
+    <ul class="past-list" id="past-list">
+      {% for r in past %}
+      <li data-id="{{ r.id }}">
+        <div class="past-main">
+          <b>{{ '🎧 ' if r.kind == 'story' else '' }}{{ r.label }}</b>
+          <span class="src">{{ r.created|ago }} · {{ r.window or '' }}</span>
+        </div>
+        <button type="button" class="hud-btn small js-replay" data-id="{{ r.id }}">▶ Replay</button>
+        <button type="button" class="hud-btn small js-past-del" data-id="{{ r.id }}" title="Delete this recap">✕</button>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hud-tip">Replays are word-for-word and use no AI. Kept for 30 days (up to 50).</p>
+  </div>
+
+  <div class="hud-panel">
+    <div class="hud-label">01 · TOPICS</div>
+    <div class="hud-checks">
+      {% for key, label in topics %}
+      <label class="hud-check"><input type="checkbox" name="topic" value="{{ key }}" {{ 'checked' if key in prefs.topics }}>
+        <span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <label class="hud-toggle"><input type="checkbox" id="include-unconfirmed" {{ 'checked' if prefs.include_unconfirmed }}>
+      <span>Include <b>unconfirmed</b> stories <small>(not yet backed by an established outlet; I'll say so when I read them)</small></span></label>
+  </div>
+
+  <div class="hud-panel">
+    <div class="hud-label">02 · TIME WINDOW <span class="hud-readout" id="window-label">—</span></div>
+    <div class="hud-presets">
+      <button type="button" class="hud-btn" data-min="60">1h</button>
+      <button type="button" class="hud-btn" data-min="120">2h</button>
+      <button type="button" class="hud-btn" data-min="360">6h</button>
+      <button type="button" class="hud-btn" data-preset="today">Today</button>
+      <button type="button" class="hud-btn" data-preset="since" {{ 'disabled' if since_last is none }}
+              title="{{ 'No recap yet' if since_last is none else '' }}">Since last recap</button>
+    </div>
+    <input type="range" id="window" min="0" max="15" step="1" aria-label="Time window" class="hud-range"
+           data-initial="{{ prefs.minutes }}">
+    <div class="hud-scale"><span>15 min</span><span>6 h</span><span>1 day</span><span>3 days</span></div>
+  </div>
+
+  <div class="hud-panel hud-row">
+    <div>
+      <div class="hud-label">03 · STORIES</div>
+      <select id="limit" class="hud-select" aria-label="How many stories">
+        {% for n in (5, 8, 12, 16, 20) %}<option value="{{ n }}" {{ 'selected' if n == prefs.limit }}>Up to {{ n }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="grow">
+      <div class="hud-label">04 · VOICE</div>
+      <div class="hud-voice">
+        <select id="voice" class="hud-select" aria-label="Voice"><option>Loading voices…</option></select>
+        <button type="button" class="hud-btn" id="voice-test">▶ Test</button>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="hud-go" id="recap-go">▶ Start recap</button>
+  <button type="button" class="hud-btn" id="recap-cancel" hidden>✕ Cancel</button>
+  <p class="hud-tip">During playback: tap <b>✋ Ask</b> or <b>hold Space</b> to ask a question out loud, or type it.
+    Say "continue", "skip", "go back", "repeat" or "stop" any time you're asked.</p>
+  <p class="hud-status" id="recap-status" role="status"></p>
+</section>
+
+<div class="stage" id="stage" hidden>
+  <div class="stage-bar">
+    <span class="stage-kicker">RADAR // <span id="st-window"></span></span>
+    <span class="stage-count" id="st-count"></span>
+    <span class="stage-clock" id="st-clock"></span>
+  </div>
+
+  <div class="stage-body">
+    <div class="stage-intro" id="st-intro">
+      <div class="orb big" id="st-orb" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+      <p class="stage-intro-text" id="st-intro-text"></p>
+      <div class="not-covered" id="st-rest" hidden>
+        <h3>Not covered in this recap <small id="st-rest-n"></small></h3>
+        <div id="st-rest-list"></div>
+      </div>
+    </div>
+
+    <article class="slide" id="st-slide" hidden>
+      <div class="slide-frame" id="st-frame">
+        <img id="st-img" alt="" hidden>
+        <div class="slide-card" id="st-card"><span id="st-card-cat"></span></div>
+        <div class="scan" aria-hidden="true"></div>
+      </div>
+      <div class="slide-text">
+        <div class="slide-meta"><span class="sev" id="st-sev"></span><span class="chip" id="st-cat"></span>
+          <span class="chip followup" id="st-follow" hidden>↻ update</span>
+          <span class="chip unconfirmed" id="st-unconf" hidden title="Not yet backed by an established outlet">⚠ unconfirmed</span><span class="src" id="st-src"></span></div>
+        <h2 class="slide-title" id="st-title"></h2>
+        <div class="slide-diff" id="st-diff" hidden>
+          <div class="diff-col before"><div class="diff-h">Before</div><ul id="st-before"></ul></div>
+          <div class="diff-col new"><div class="diff-h">New</div><ul id="st-new"></ul></div>
+        </div>
+        <ul class="slide-points" id="st-points"></ul>
+        <a class="slide-open" id="st-open" target="_blank" rel="noopener noreferrer">Open article ↗</a>
+      </div>
+    </article>
+  </div>
+
+  <div class="stage-foot">
+    <div class="wave" id="st-wave" aria-hidden="true">{% for _ in range(24) %}<i></i>{% endfor %}</div>
+    <p class="caption" id="st-caption" aria-live="polite"></p>
+    <form class="ask-bar" id="st-askform" autocomplete="off">
+      <button type="button" class="hud-btn ask-mic" id="st-ask" title="Ask out loud (or hold Space)">✋ Ask</button>
+      <input type="text" id="st-q" maxlength="500" placeholder="…or type a question about this story" aria-label="Type a question">
+      <button type="submit" class="hud-btn" title="Send">➤</button>
+    </form>
+    <div class="stage-controls">
+      <button type="button" class="hud-btn" id="st-prev" title="Previous">⏮</button>
+      <button type="button" class="hud-btn" id="st-play" title="Pause">⏸</button>
+      <button type="button" class="hud-btn" id="st-next" title="Next">⏭</button>
+      <button type="button" class="hud-btn" id="st-cancel" title="Stop preparing this recap">✕ Cancel</button>
+      <button type="button" class="hud-btn" id="st-close" title="Close">✕</button>
+      <label class="stage-speed" title="Speaking speed (keys: − and +)">
+        <span aria-hidden="true">🐢</span>
+        <input type="range" id="rate" min="0.8" max="2" step="0.05" value="1.1" aria-label="Speaking speed">
+        <span aria-hidden="true">🐇</span>
+        <b id="rate-val">1.10×</b>
+      </label>
+    </div>
+  </div>
+</div>
+{% endblock %}

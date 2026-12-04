@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}How severity scores work · Radar{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<article class="detail">
+  <h1>How severity scores work</h1>
+  <p class="src">Every story is scored 0–10 on real-world impact and urgency for defenders. Every AI model that scores a
+  story gets these exact rules. When several models review a story (the council), Radar uses their middle score.
+  Official advisories never go far below their CVSS rating.</p>
+  <section class="block">
+    <h2>The four questions</h2>
+    <ul>
+      <li><b>Exploitation:</b> is it being used in attacks right now?</li>
+      <li><b>Scope:</b> one organisation, a whole sector, or everyone running a product?</li>
+      <li><b>Impact:</b> data stolen, services down, physical or safety effects?</li>
+      <li><b>Fix status:</b> is there a patch or workaround yet?</li>
+    </ul>
+    <p class="src">Scores use confirmed facts, not the worst case. They can go up later if a major update comes in.</p>
+  </section>
+  <section class="block">
+    <h2>The bands</h2>
+    <table class="health-table sev-bands">
+      <tr><td><span class="sev sev-crit">10</span></td><td><b>Critical.</b> Mass exploitation of a widely used product right now, or physical/safety impact on critical infrastructure (power, water, hospitals, transport).</td></tr>
+      <tr><td><span class="sev sev-crit">9</span></td><td><b>Critical.</b> Actively exploited zero-day or KEV-listed flaw in widely used software; confirmed theft of sensitive data on millions of people; a major AI platform compromised at scale.</td></tr>
+      <tr><td><span class="sev sev-high">7–8</span></td><td><b>High.</b> Confirmed attack disrupting a government body, large company or public service; critical flaw with a public exploit but no mass exploitation yet; a serious AI agent/LLM-app flaw enabling data theft in a widely used tool.</td></tr>
+      <tr><td><span class="sev sev-med">4–6</span></td><td><b>Moderate.</b> Vulnerabilities with no known exploitation; incidents at smaller organisations or with limited/unclear impact; new malware or campaign reports; research showing a practical attack.</td></tr>
+      <tr><td><span class="sev sev-low">1–3</span></td><td><b>Low.</b> Informational: policy, funding, product launches, opinion, minor bugs. Most non-security AI news lands here.</td></tr>
+      <tr><td><span class="sev sev-low">0</span></td><td>Not security-relevant.</td></tr>
+    </table>
+  </section>
+  <section class="block">
+    <h2>Example</h2>
+    <p>"Government systems in Illinois, Alabama taken down after cybersecurity incidents": a confirmed attack that
+    disrupted public services (a county court system and a state pension site) in two states → <b>7, High</b>. Not 9:
+    no widely used product is being mass-exploited, no confirmed theft of millions of records, no safety impact.</p>
+  </section>
+</article>
+{% endblock %}

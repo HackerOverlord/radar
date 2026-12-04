@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}History — Radar{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<h1>🕘 Recently viewed</h1>
+<p class="src">The last 200 stories you opened. If a story is gone, because Radar removed it after {{ config_days }} days or the publisher took it down, it's marked, and you also get keywords to search with.</p>
+
+<form class="filters" method="get" action="{{ url_for('history') }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search your history…" aria-label="Search history">
+</form>
+
+{% if not rows %}
+<p class="empty">{% if q %}Nothing in your history matches “{{ q }}”.{% else %}Nothing yet. Stories you open will appear here.{% endif %}</p>
+{% endif %}
+
+<ul class="cards">
+{% for h in rows %}
+  {% set clean_title = h.title|replace('[unconfirmed] ', '') %}
+  <li class="card {{ '' if h.available else 'gone' }}">
+    <div class="card-link">
+      <div class="meta">
+        {% if h.category %}<span class="chip cat-{{ h.category }}">{{ h.category }}</span>{% endif %}
+        <span class="src">{{ h.source|replace('Agent team · ', '') }} · viewed {{ h.viewed_at|ago }}</span>
+        {% if not h.still_here %}<span class="chip">no longer in Radar</span>
+        {% elif h.source_gone %}<span class="chip">original taken down</span>{% endif %}
+      </div>
+
+      <h3>{% if h.still_here %}<a href="{{ url_for('item', item_id=h.item_id) }}">{{ h.title }}</a>{% else %}{{ h.title }}{% endif %}</h3>
+      {% if h.hint %}<p>{{ h.hint }}</p>{% endif %}
+      {% if not h.available and h.keywords %}
+      {# Only when the story is gone: keywords to search with #}
+      <div class="kw">Keywords:
+        {% for k in h.keywords %}<a class="chip kw-chip" href="{{ url_for('index', q=('"' ~ k ~ '"') if ' ' in k else k) }}">{{ k }}</a>{% endfor %}
+      </div>
+      {% endif %}
+      <div class="history-actions">
+        {% if h.still_here %}<a class="btn ghost" href="{{ url_for('item', item_id=h.item_id) }}">Open in Radar</a>{% endif %}
+        <a class="btn ghost" href="https://news.google.com/search?q={{ clean_title|urlencode }}&hl=en-CA&gl=CA&ceid=CA:en" target="_blank" rel="noopener noreferrer">🔎 Other sources</a>
+        <a class="btn ghost" href="{{ url_for('index', q=h.keywords[:2]|join(' ') if h.keywords else clean_title[:60]) }}">Similar in Radar</a>
+      </div>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+
+{% if rows %}
+<form method="post" action="{{ url_for('history_clear') }}" class="history-clear">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button class="btn ghost">Clear history</button>
+</form>
+{% endif %}
+{% endblock %}

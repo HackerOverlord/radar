@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block body %}
+<nav class="tabs" aria-label="Views">
+  {% for key, label in views %}
+  <a href="{{ url_for('index', view=key, q=q or None, sev=sev or None) }}" class="tab {{ 'active' if key == view }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<form class="filters" method="get" action="{{ url_for('index') }}">
+  <input type="hidden" name="view" value="{{ view }}">
+  <input type="search" name="q" value="{{ q }}" placeholder='Search: hack microsoft, "prompt injection", CVE-…' aria-label="Search">
+  <select name="sev" aria-label="Minimum severity" class="js-autosubmit">
+    <option value="0" {{ 'selected' if not sev }}>Any severity</option>
+    <option value="5" {{ 'selected' if sev == 5 }}>5+ moderate</option>
+    <option value="7" {{ 'selected' if sev == 7 }}>7+ high</option>
+    <option value="9" {{ 'selected' if sev == 9 }}>9+ critical</option>
+  </select>
+</form>
+{% if q %}
+<div class="search-info">
+  🔎 {{ items|length }}{% if items|length == 40 %}+{% endif %} result{{ 's' if items|length != 1 }} for <b>{{ q_explained }}</b>
+  {% if in_tab %}in {{ dict(views)[view] }} · <a href="{{ url_for('index', q=q, sev=sev or None) }}">search all tabs</a>
+  {% else %}across all tabs{% if view != 'all' %} · <a href="{{ url_for('index', view=view, q=q, sev=sev or None, in_tab=1) }}">only {{ dict(views)[view] }}</a>{% endif %}{% endif %}
+  · <a href="{{ url_for('history', q=q) }}">search my history</a>
+</div>
+{% endif %}
+
+<section class="stats">
+  <div><b>{{ stats.last24 }}</b><span>new in 24h</span></div>
+  <div><b class="crit">{{ stats.critical24 }}</b><span>severity 8+</span></div>
+  <div><b>{{ stats.advisories }}</b><span>advisories</span></div>
+  <div><a href="{{ url_for('runs') }}"><b>{{ last_run.finished|ago if last_run and last_run.finished else '—' }}</b><span>last check</span></a></div>
+</section>
+
+{% if team %}
+<section class="scout">
+  <div>
+    <b>🤖 Agent team</b> · {{ team.count }} scouts searching the web
+    {% if team.last %} · last sweep {{ team.last.at|ago }}, filed {{ team.last.filed }}{% endif %}
+    {% set tb = team.budgets|selectattr('unlimited', 'equalto', false)|list %}
+    {% if tb %} · AI budget {{ (tb|sum(attribute='pct') / tb|length)|round|int }}% used, resets in {{ team.resets_in_h }}h{% else %} · no AI limits{% endif %}
+  </div>
+  <div class="row">
+    <a class="btn ghost" href="{{ url_for('team') }}">Team</a>
+    <form method="post" action="{{ url_for('refresh') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="what" value="agents">
+      <button class="btn ghost">Sweep now</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{# Live feed: new stories are added to the top by themselves (page 1, no search, not the Saved tab) #}
+{% if newest_key is not none %}<div id="live-feed" hidden data-since="{{ newest_key }}" data-view="{{ view }}" data-sev="{{ sev }}"></div>{% endif %}
+
+{% if briefing %}
+<section class="briefing">
+  <h2>Latest briefing <small>{{ briefing.created|ago }} · {{ briefing.model|modelname }}</small></h2>
+  <div class="briefing-body">{{ briefing.body }}</div>
+</section>
+{% endif %}
+
+{% if view == 'kits' %}
+<p class="src kits-help">🧪 These vulnerabilities come with a downloadable sandbox kit: the vulnerable and fixed versions of the code side by side in offline Docker containers, plus the patch. Open one and click <b>Download kit</b>.</p>
+{% endif %}
+
+{% if not items %}
+<p class="empty">Nothing here yet. The worker checks sources every hour — or hit Refresh.</p>
+{% endif %}
+
+<ul class="cards">
+{% for it in items %}
+{% include "_card.html" %}
+{% endfor %}
+</ul>
+
+<nav class="pager">
+  {% if page > 1 %}<a class="btn ghost" href="{{ url_for('index', view=view, q=q or None, sev=sev or None, page=page-1) }}">← Newer</a>{% endif %}
+  {% if items|length == 40 %}<a class="btn ghost" href="{{ url_for('index', view=view, q=q or None, sev=sev or None, page=page+1) }}">Older →</a>{% endif %}
+</nav>
+{% endblock %}

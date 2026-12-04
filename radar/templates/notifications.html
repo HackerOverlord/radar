@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Notifications — Radar{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<h1>🔔 Notifications</h1>
+
+<section class="block" id="push-box"{% if desktop_app and pc_label %} data-pc-label="{{ pc_label }}"{% endif %}>
+  <h2>This device</h2>
+  <p id="push-status">Checking…</p>
+  <div class="actions">
+    <button class="btn" id="push-enable" hidden>Enable notifications on this device</button>
+    <button class="btn ghost" id="push-disable" hidden>Turn off for this device</button>
+    {% if desktop_app %}<button class="btn ghost" id="push-settings" hidden>Open Radar's notification settings</button>{% endif %}
+  </div>
+  {% if not secure %}
+  <p class="note">You're on a plain <code>http://</code> address. Browsers only allow notifications on <code>https://</code> (or <code>localhost</code> on the computer itself). Follow the phone setup below to get an https address.</p>
+  {% endif %}
+</section>
+
+<section class="block">
+  <h2>Your devices · {{ devices|length }}</h2>
+  {% if not devices %}
+  <p class="src">No devices yet. Enable notifications on each phone or computer you want alerts on.</p>
+  {% else %}
+  {% for d in devices %}
+  <form class="device" method="post" action="{{ url_for('push_settings', sub_id=d.id) }}" data-endpoint="{{ d.endpoint }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="op-head"><b>{{ d.label }}</b><span class="src this-device-label">this device</span></div>
+    <p class="src">Added {{ d.created|ago }}{% if d.last_sent %} · last alert {{ d.last_sent|ago }}{% endif %}
+      {% if d.last_error %}<br><span class="note">Last error: {{ d.last_error }}</span>{% endif %}</p>
+    <label>Alert me for stories rated
+      <select name="min_severity">
+        {% for v, t in [(9, '9+ critical only'), (8, '8+ high and critical'), (7, '7+ high'), (5, '5+ moderate and up')] %}
+        <option value="{{ v }}" {{ 'selected' if d.min_severity == v }}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="checks">
+      {% for c, name in cats %}
+      <label><input type="checkbox" name="categories" value="{{ c }}" {{ 'checked' if c in d.categories }}> {{ name }}</label>
+      {% endfor %}
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" name="quiet_hours" value="1" {{ 'checked' if d.quiet_hours }}> Quiet hours 11 p.m.–7 a.m. (only 9–10 severity gets through)</label>
+      <label><input type="checkbox" name="include_unconfirmed" value="1" {{ 'checked' if d.include_unconfirmed }}> Include [unconfirmed] stories</label>
+    </div>
+    <div class="actions">
+      <button class="btn">Save</button>
+      <button class="btn ghost" formaction="{{ url_for('push_unsubscribe') }}" name="id" value="{{ d.id }}">Remove device</button>
+    </div>
+  </form>
+  {% endfor %}
+  <form method="post" action="{{ url_for('push_test') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn ghost">📨 Send a test notification to all devices</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="block">
+  <h2>How alerts work</h2>
+  <ul class="links">
+    <li>Each story alerts <b>once</b>, and <b>follow-ups</b> on older stories never alert.</li>
+    <li>Several articles about the same event update one notification instead of stacking up.</li>
+    <li>At most 5 alerts per device per check, so a busy news day can't flood your phone.</li>
+    <li>Critical (9–10) alerts stay on screen until you dismiss them. Tap any alert to open the story.</li>
+  </ul>
+</section>
+
+<section class="block">
+  <h2>Setting up your phone</h2>
+  <p><b>1. Give Radar a secure address your phone can reach.</b> Easiest and free: install <b>Tailscale</b> on your computer and phone (same account), then on the computer run:</p>
+  <pre class="errors">tailscale serve --bg 5000</pre>
+  <p class="src">(use 8000 instead of 5000 if you run Radar with Docker). Tailscale prints an address like <code>https://your-pc.tailXXXX.ts.net</code>. Open that on your phone. Only your own devices can reach it.</p>
+  <p><b>2. Install it as an app.</b></p>
+  <ul class="links">
+    <li><b>Android (Chrome):</b> ⋮ menu → <b>Add to Home screen</b> / <b>Install app</b>.</li>
+    <li><b>iPhone (Safari, iOS 16.4+):</b> Share → <b>Add to Home Screen</b>, then open Radar <b>from the home screen icon</b>. Notifications only work from there.</li>
+  </ul>
+  <p><b>3. Open 🔔 Alerts in the installed app and tap Enable notifications.</b> Then send a test.</p>
+  <p class="src">Alerts come from the background worker, so your computer needs to be on with Radar running.</p>
+</section>
+{% endblock %}

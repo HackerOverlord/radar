@@ -1,0 +1,13 @@
+Flask>=3.0,<4
+requests>=2.31
+feedparser>=6.0
+APScheduler>=3.10,<4
+packaging>=23
+python-dotenv>=1.0
+gunicorn>=22
+ddgs>=9  # optional: DuckDuckGo search tool for the agent team
+pywebpush>=2.0
+waitress>=3.0  # desktop app web server
+pystray>=0.19  # desktop app tray icon
+pillow>=10
+tzdata  # time zones on Windows

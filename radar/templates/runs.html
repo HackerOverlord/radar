@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Refresh log — Radar{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<h1>Refresh log</h1>
+{% for r in runs %}
+<details class="run" {{ 'open' if loop.first }}>
+  <summary>{{ r.started }} · {{ r.new_items }} new {% if not r.finished %}· running…{% endif %}</summary>
+  <pre>{{ r.log or '' }}</pre>
+</details>
+{% else %}
+<p class="empty">No runs yet.</p>
+{% endfor %}
+{% endblock %}

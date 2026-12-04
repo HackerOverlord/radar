@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ it.title|truncate(60) }} — Radar{% endblock %}
+{% block body %}
+<a class="back js-back" href="{{ back_url }}" data-opened-id="{{ it.id }}">← Back</a>
+<article class="detail">
+  <div class="meta">
+    <span class="sev big {{ it.severity|sevclass }}">{{ it.severity if it.severity is not none else '–' }}</span>
+    <span class="chip cat-{{ it.category or 'other' }}">{{ it.category or 'other' }}</span>
+    {% if it.update_note %}<span class="chip followup">↻ major update</span>
+    {% elif it|followup %}<span class="chip followup">↻ follow-up</span>{% endif %}
+    <span class="src">{{ it.source }} · {{ it.published|ago }}</span>
+  </div>
+  {% if it.first_reported and it|followup %}<p class="note">This event was first reported {{ it.first_reported|ago }}. This article is newer coverage of it.</p>{% endif %}
+  <h1>{{ it.title }}</h1>
+  {% if it.severity is not none %}
+  <p class="sev-why"><b>Why {{ it.severity }}{{ ' · ' ~ it.severity|sevlabel }}:</b>
+    {{ it.severity_why or 'No reason recorded. This story was scored before reasons were added.' }}
+    <a href="{{ url_for('severity_guide') }}">How scores work</a></p>
+  {% endif %}
+
+  {% if it.kind == 'news' or sources|length > 1 %}
+  <section class="block sources">
+    <h2>Read this story from · {{ sources|length }} source{{ 's' if sources|length != 1 }}</h2>
+    <div class="source-list">
+    {% for s in sources %}
+      <a class="source-pick {{ 'first' if loop.first }}" href="{{ s.url }}" target="_blank" rel="noopener noreferrer" title="{{ s.title }}">
+        <b>{{ s.source }}</b>
+        <span>{{ s.published|ago if s.published else '' }}{% if loop.first %} · first{% endif %}{% if s.url and 'youtube.com' in s.url %} · ▶ video{% endif %}</span>
+      </a>
+    {% endfor %}
+    </div>
+    <form method="post" action="{{ url_for('find_coverage', item_id=it.id) }}" class="coverage-form">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn ghost">🔎 Find more coverage</button>
+      <span class="src">Searches Google News (last 30 days) and Bing News for other outlets reporting this story.</span>
+    </form>
+  </section>
+  {% endif %}
+
+  <div class="actions">
+    {% if it.url %}<a class="btn" href="{{ it.url }}" target="_blank" rel="noopener noreferrer">Open {{ it.source|replace('Agent team · ', '') }} ↗</a>{% endif %}
+    <a class="btn ghost" href="{{ url_for('recap_page', story=it.id) }}" title="Hear this story explained, and ask questions about it">🎧 Recap this story</a>
+    <form method="post" action="{{ url_for('star', item_id=it.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn ghost">{{ '★ Saved' if it.starred else '☆ Save' }}</button>
+    </form>
+  </div>
+
+  {% if it.update_diff and it.update_diff.new %}
+  <section class="block">
+    <h2>What changed</h2>
+    {% if it.update_note %}<p class="update-note">🆕 {{ it.update_note }}</p>{% endif %}
+    {% with d = it.update_diff %}{% include "_diff.html" %}{% endwith %}
+  </section>
+  {% endif %}
+
+  {% if it.summary %}
+  <section class="block">
+    <h2>Consensus summary</h2>
+    <p>{{ it.summary }}</p>
+    {% if it.disagreement %}<p class="note">⚖ The models disagreed on severity by 3+ points — read their takes below.</p>{% endif %}
+    {% if it.tags %}<div class="tags">{% for t in it.tags %}<span>#{{ t }}</span>{% endfor %}</div>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if it.extra and it.extra.official %}
+  <p class="note official-note">✔ Posted by a trusted official account: <b>{{ it.extra.official }}</b>. Confirmed without waiting for news coverage.</p>
+  {% endif %}
+
+  {% if it.extra and it.extra.agent_notes %}
+  <section class="block">
+    <h2>🤖 Agent team report</h2>
+    <p>{{ it.extra.agent_notes }}</p>
+    <p class="src">Confidence {{ it.extra.confidence }} · outlets: {{ it.extra.outlets|join(', ') }}</p>
+  </section>
+  {% endif %}
+
+  {% if it.kind == 'advisory' and it.extra %}
+  {% set ex = it.extra %}
+  <section class="block kitbox">
+    <h2>🧪 Sandbox kit</h2>
+    <table class="kv">
+      {% if ex.ghsa_id %}<tr><th>GHSA</th><td>{{ ex.ghsa_id }}</td></tr>{% endif %}
+      {% if ex.cve_id %}<tr><th>CVE</th><td>{{ ex.cve_id }}</td></tr>{% endif %}
+      <tr><th>CVSS</th><td>{{ ex.cvss or 'n/a' }} {{ ex.severity_label or '' }}</td></tr>
+      {% if ex.cwes %}<tr><th>CWE</th><td>{{ ex.cwes|join(', ') }}</td></tr>{% endif %}
+      {% for v in ex.vulnerabilities %}
+      <tr><th>{{ v.ecosystem }}</th><td><code>{{ v.package }}</code> vulnerable <code>{{ v.vulnerable_range }}</code> → fixed <code>{{ v.first_patched or 'no fix yet' }}</code></td></tr>
+      {% endfor %}
+    </table>
+    <p>Download a Docker lab with the vulnerable and fixed versions side by side (offline, hardened containers), the upstream patch diff, and a script that prints the affected functions' source.</p>
+    <a class="btn" href="{{ url_for('kit', item_id=it.id) }}">Download kit (.zip)</a>
+  </section>
+  {% endif %}
+
+  {% if thread or it.outside_outlets %}
+  <section class="block">
+    <h2>Story timeline</h2>
+    <p class="src">First reported {{ (it.first_reported or it.published)|ago }}{% if it.outside_outlets %} · also covered by {{ it.outside_outlets }} other outlets Radar found in a look-back search{% endif %}</p>
+    {% if thread %}
+    <ul class="filed">
+    {% for t in thread %}<li><span class="src">{{ t.published|ago }}</span><a href="{{ url_for('item', item_id=t.id) }}">{{ t.title }}</a><span class="src">{{ t.source }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if it.kind != 'advisory' and (it.kind == 'kev' or cves) %}
+  <p class="note nokit">No sandbox kit for this story. {% if it.kind == 'kev' %}CISA's exploited-vulnerability list doesn't include code or package details.{% else %}It's a news article, not a code advisory.{% endif %}
+    {% if related %}But a matching advisory with a kit exists, see below.{% else %}If the affected software is open source, the <b>GitHub advisories</b> links below may show the fix.{% endif %}</p>
+  {% endif %}
+
+  {% if cves %}
+  <section class="block">
+    <h2>CVEs mentioned</h2>
+    <ul class="links">
+    {% for c in cves %}
+      <li><code>{{ c }}</code> · <a href="https://nvd.nist.gov/vuln/detail/{{ c }}" target="_blank" rel="noopener noreferrer">NVD</a> · <a href="https://github.com/advisories?query={{ c }}" target="_blank" rel="noopener noreferrer">GitHub advisories</a></li>
+    {% endfor %}
+    </ul>
+    {% for r in related %}<p>Matching advisory with sandbox kit: <a href="{{ url_for('item', item_id=r.id) }}">{{ r.title }}</a></p>{% endfor %}
+  </section>
+  {% endif %}
+
+  {% if opinions %}
+  <section class="block">
+    <h2>What each model said</h2>
+    <div class="opinions">
+    {% for o in opinions %}
+      <div class="opinion">
+        <div class="op-head"><b>{{ o.model|modelname }}</b><span class="sev {{ o.severity|sevclass }}">{{ o.severity if o.severity is not none else '–' }}</span></div>
+        <p>{{ o.summary }}</p>
+        {% if o.why %}<p class="why">{{ o.why }}</p>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if source_gone %}
+  <section class="block">
+    <h2>From the source</h2>
+    <p class="note">The original article has been taken down by {{ it.source|replace('Agent team · ', '') }}, so Radar no longer shows its text. Use <b>Read this story from</b> above or <b>Find more coverage</b> to read it elsewhere.</p>
+  </section>
+  {% elif it.content %}
+  <section class="block">
+    <h2>From the source</h2>
+    <p class="source-text">{{ it.content|truncate(2500) }}</p>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

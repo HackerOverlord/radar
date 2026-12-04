@@ -1,0 +1,32 @@
+# Secrets and personal data: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+secret_key
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+radar.log*
+
+# Build output
+build/
+dist/
+.buildenv/
+*.spec.bak
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

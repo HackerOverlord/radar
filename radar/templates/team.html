@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Agent team — Radar{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<h1>🤖 Agent team</h1>
+{% if team and team.worker_seen %}<p class="src">Background worker last active {{ team.worker_seen|ago }}. It checks every 2 minutes, so if this says more than ~10 min ago, the worker has stopped or the PC was asleep.</p>{% endif %}
+{% if not team %}<p class="empty">The agent team is turned off (AGENTS_ENABLED=0).</p>{% else %}
+
+<section class="block">
+  <h2>How it works</h2>
+  <p>Each sweep, the <b>lead</b> assigns {{ team.count }} <b>scouts</b> a focus and search queries. They search Google News, Bing News, DuckDuckGo, Hacker News, Reddit, Mastodon, YouTube and public social posts (X, Instagram, Threads, LinkedIn, Bluesky, TikTok) in parallel. Stories that several outlets report get higher confidence. The <b>reader</b> opens the top articles, and the <b>fact-checker</b> confirms or rejects each one before it's filed.</p>
+  <p>Searching is free. The AI thinking uses a daily budget that's <b>paced to last until midnight</b> ({{ team.tz }}), then resets. It resets in {{ team.resets_in_h }}h.</p>
+</section>
+
+<section class="block">
+  <h2>YouTube</h2>
+  {% if team.youtube %}
+  <p>Scouts search YouTube for videos from the last 24h. <b>{{ team.youtube.left }}</b> of {{ team.youtube.cap }} YouTube searches left today{% if team.youtube.channels %} · following {{ team.youtube.channels }} channel(s) directly{% endif %}.</p>
+  {% else %}
+  <p class="src">Off. Add a free <code>YOUTUBE_API_KEY</code> to <code>.env</code> to let the scouts search YouTube.</p>
+  {% endif %}
+</section>
+
+<section class="block">
+  <h2>Trusted accounts · {{ team.trusted|length }}</h2>
+  <p class="src">Posts from these accounts are confirmed right away. Everyone else's posts stay [unconfirmed] until a news outlet or official feed backs them up. Add your own with <code>EXTRA_TRUSTED_ACCOUNTS</code> in <code>.env</code>.</p>
+  <details><summary>Show list</summary><p class="why">{{ team.trusted|join(' · ') }}</p></details>
+</section>
+
+<section class="block">
+  <h2>AI budget</h2>
+  <p class="src">Each provider counts its day differently, and Radar follows each one's real rules. Work is shared: models with the most room left go first.</p>
+  {% for b in team.budgets %}
+  <div class="budget">
+    <div class="op-head"><b>{{ b.spec }}</b>
+      <span class="src">{% if b.unlimited %}no limit{% else %}
+        <span class="{{ 'limit-binding' if b.binding == 'tokens' }}">{{ '{:,}'.format(b.tokens_used) }} / {{ '{:,}'.format(b.tokens_limit) }} tokens</span> ·
+        <span class="{{ 'limit-binding' if b.binding == 'calls' }}">{{ b.calls_used }} / {{ b.calls_limit }} calls</span>{% endif %}</span></div>
+    {% if not b.unlimited %}<progress max="100" value="{{ b.pct }}"></progress>
+    <div class="src">{{ b.pct }}% used, limited by <b>{{ b.binding }}</b> · {{ b.resets }}{% if b.synced_ago_min is not none %} · ✓ synced with provider {{ b.synced_ago_min }} min ago{% endif %}</div>
+    <div class="src">{% if b.rolling %}Agents may use up to {{ b.pace_pct }}% of any 24 h, spread out (no big bursts). Scores can use the rest.
+      {% else %}Agents may use up to {{ b.pace_pct }}% by now, write-ups {{ b.writeup_pct }}%. Scores can use the rest.{% endif %}</div>{% endif %}
+    {% if b.parked %}<div class="note">⏸ Paused: {{ b.parked_reason or 'rate limited' }}</div>{% endif %}
+  </div>
+  {% else %}<p>No AI models configured. The team searches with keyword rules only.</p>{% endfor %}
+</section>
+
+{% if team.last %}
+<section class="block">
+  <h2>Last sweep · {{ team.last.at|ago }}</h2>
+  <p>{{ team.last.stories }} candidate stories → {{ team.last.kept }} passed fact-check → <b>{{ team.last.filed }}</b> new filed · {{ '{:,}'.format(team.last.tokens) }} tokens</p>
+  {% if team.last.filed_items %}
+  <h2>Filed this sweep</h2>
+  <ul class="filed">
+  {% for f in team.last.filed_items %}
+    <li>
+      <span class="sev {{ f.severity|sevclass }}">{{ f.severity if f.severity is not none else '–' }}</span>
+      <a href="{{ url_for('item', item_id=f.id) }}">{{ f.title }}</a>
+      <span class="src">{{ f.source }} · <a href="{{ f.url }}" target="_blank" rel="noopener noreferrer">original ↗</a></span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  <div class="opinions">
+  {% for s in team.last.scouts %}
+    <div class="opinion">
+      <div class="op-head"><b>{{ s.name }}</b><span class="chip">{{ s.picked }} picked</span></div>
+      <p>{{ s.focus }}</p>
+      <p class="why">{{ s.queries|join(' · ') }}{% if s.hashtag %} · #{{ s.hashtag }}{% endif %}</p>
+      <p class="src">{{ s.results }} results, {{ s.new }} new</p>
+      {% if s.picks %}
+      <ul class="picks">
+      {% for p in s.picks %}<li><a href="{{ p.url }}" target="_blank" rel="noopener noreferrer">{{ p.title }}</a> <span class="src">{{ p.source }}</span></li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

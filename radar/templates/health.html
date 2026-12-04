@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Health — Radar{% endblock %}
+{% block body %}
+<a class="back" href="{{ back_url }}">← Back</a>
+<h1>🩺 Health</h1>
+
+{% set o = h.overall %}
+<section class="block health-overall lvl-{{ o.level }}">
+  <div class="health-light"><span class="dot {{ o.level }}"></span>
+    <b>{{ {'green': 'All good', 'yellow': 'Needs a look', 'red': 'Something is wrong'}[o.level] }}</b></div>
+  <ul>{% for r in o.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  <p class="health-backlog">{% if waiting %}⏳ <b>{{ waiting }} article{{ '' if waiting == 1 else 's' }} waiting to be scored</b>
+    (about {{ waiting_minutes }} min). Likely-big stories are scored first.
+    {% else %}✅ <b>All articles scored.</b> Radar is caught up.{% endif %}</p>
+  <p class="src">Checked just now. Reload the page to refresh.</p>
+</section>
+
+{# ---------------- Worker ---------------- #}
+{% set w = h.worker %}
+<section class="block">
+  <h2>Background worker</h2>
+  {% if not w.ok %}<p class="note">Unavailable: {{ w.error }}</p>{% else %}
+  <p><span class="dot {{ w.status }}"></span>
+    {% if w.minutes is none %}Hasn't run yet. Start it with <code>python -m radar.worker</code>.
+    {% else %}Last active {{ w.minutes }} min ago{% if w.status != 'green' %}. It should check in every 2 minutes, so it has stopped or the PC is asleep.{% endif %}{% endif %}</p>
+  {% endif %}
+</section>
+
+{# ---------------- Sources ---------------- #}
+{% set s = h.sources %}
+<section class="block">
+  <h2>News feeds & advisories</h2>
+  {% if not s.ok %}<p class="note">Unavailable: {{ s.error }}</p>
+  {% elif not s.feeds %}<p class="src">No data yet. Appears after the worker's first run.</p>
+  {% else %}
+  <table class="health-table">
+    <tr><th></th><th>Source</th><th>Today</th><th>Last worked</th></tr>
+    {% for f in s.feeds %}
+    <tr>
+      <td><span class="dot {{ f.status }}"></span></td>
+      <td>{{ f.label }}{% if f.status != 'green' and f.last_error %}<div class="src">{{ f.last_error }}</div>{% endif %}</td>
+      <td class="num">{{ f.ok_today }} ✓{% if f.fail_today %} · {{ f.fail_today }} ✗{% endif %}</td>
+      <td class="num">{{ f.last_ok_text or 'never' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</section>
+
+<section class="block">
+  <h2>Search tools (agent team)</h2>
+  {% if not s.ok %}<p class="note">Unavailable: {{ s.error }}</p>
+  {% elif not s.tools %}<p class="src">No data yet. Appears after the first agent sweep.</p>
+  {% else %}
+  <table class="health-table">
+    <tr><th></th><th>Tool</th><th>Today</th><th>Last worked</th></tr>
+    {% for t in s.tools %}
+    <tr>
+      <td><span class="dot {{ t.status }}"></span></td>
+      <td>{{ t.label }}{% if t.status != 'green' and t.last_error %}<div class="src">{{ t.last_error }}</div>{% endif %}</td>
+      <td class="num">{{ t.ok_today }} ✓{% if t.fail_today %} · {{ t.fail_today }} ✗{% endif %}</td>
+      <td class="num">{{ t.last_ok_text or 'never' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="src">Some failures are normal. Reddit and DuckDuckGo sometimes block automated searches. Yellow = failed on its last try. Red = failed 3+ times in a row with nothing working for 3+ hours.</p>
+  {% endif %}
+</section>
+
+{# ---------------- Agent team ---------------- #}
+{% set a = h.agents %}
+<section class="block">
+  <h2>Agent team today</h2>
+  {% if not a.ok %}<p class="note">Unavailable: {{ a.error }}</p>{% else %}
+  <div class="stats health-stats">
+    <div><b>{{ a.sweeps }}</b><span>sweeps</span></div>
+    <div><b>{{ a.filed }}</b><span>stories filed</span></div>
+    <div><b>{{ a.confirmed }}</b><span>confirmed</span></div>
+    <div><b>{{ a.unconfirmed }}</b><span>unconfirmed</span></div>
+    <div><b>{{ a.rejected }}</b><span>rejected</span></div>
+  </div>
+  {% set total = a.confirmed + a.unconfirmed %}
+  {% if total >= 10 and (a.confirmed == 0 or a.unconfirmed == 0) %}
+  <p class="note">All {{ total }} stories got the same verdict today. The fact-checker may be stuck on one setting, worth a look.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+{# ---------------- Models ---------------- #}
+{% set m = h.models %}
+<section class="block">
+  <h2>AI models today</h2>
+  {% if not m.ok %}<p class="note">Unavailable: {{ m.error }}</p>
+  {% elif m.none %}<p class="src">No AI models configured. Radar is running on keyword rules.</p>
+  {% else %}
+  {% if m.outdated_env %}
+  <p class="note">⚠ Your settings file (.env) has
+    {% for v in m.outdated_env %}<code>{{ v }}</code>{{ ', ' if not loop.last }}{% endfor %}
+    set to older values that leave the main workhorse out, so those jobs run out of budget early.
+    Open tray → Settings (.env), put a <code>#</code> in front of {{ 'that line' if m.outdated_env|length == 1 else 'those lines' }}, save, and restart Radar.</p>
+  {% endif %}
+  <table class="health-table">
+    <tr><th></th><th>Model</th><th>Budget used</th><th>Errors</th></tr>
+    {% for x in m.models %}
+    <tr>
+      <td><span class="dot {{ x.status }}"></span></td>
+      <td>{{ x.spec }}
+        {% if x.bulk %}<span class="chip">main workhorse</span>{% endif %}{% if x.recap_model %}<span class="chip">recaps · {{ (config_reserve * 100)|round|int }}% kept for you</span>{% endif %}
+        {% if x.parked %}<div class="src">⏸ Paused: {{ x.parked_reason or 'rate limited' }}</div>{% endif %}
+        <div class="src">{{ x.resets }}{% if x.synced_ago_min is not none %} · ✓ synced with provider{% endif %}</div>
+        {% if x.used_up %}<div class="src">Used up for now. Other models are covering.</div>
+        {% elif x.outlook %}<div class="src {{ 'warn' if x.outlook_pct and x.outlook_pct >= 100 }}">Outlook: {{ x.outlook }}</div>{% endif %}
+        {% if x.last_error and x.errors_today %}<div class="src">Last error: {{ x.last_error }}</div>{% endif %}</td>
+      <td class="num">{{ 'no limit' if x.unlimited else '%s%%' % x.pct }}{% if not x.unlimited %}<div class="src">{{ x.binding }}</div>{% endif %}</td>
+      <td class="num">{{ x.errors_today }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if jobs %}
+  <h3 class="sub">AI work by job today</h3>
+  <table class="health-table">
+    <tr><th>Job</th><th class="num">Calls</th><th class="num">Tokens</th><th class="num">On the main workhorse</th></tr>
+    {% for name, j in jobs %}
+    <tr><td>{{ name }}</td><td class="num">{{ j.calls|int }}</td><td class="num">{{ '{:,}'.format(j.tokens|int) }}</td>
+        <td class="num">{{ ((100 * j.bulk / j.calls) if j.calls else 0)|round|int }}%</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <p class="src">Background work (agents, scoring, update checks, minor write-ups) goes to the main workhorse first; the small daily
+  pools are kept for important stories and backup. Scores always come first.
+  {% if m.score_pending %}<br>⏳ {{ m.score_pending }} stor{{ 'y' if m.score_pending == 1 else 'ies' }} scored by keywords while every model was busy. AI will re-score {{ 'it' if m.score_pending == 1 else 'them' }} when budget frees up.{% endif %}</p>
+  {% endif %}
+</section>
+
+{# ---------------- Data quality ---------------- #}
+{% set q = h.quality %}
+<section class="block">
+  <h2>Data quality (last 24h)</h2>
+  {% if not q.ok %}<p class="note">Unavailable: {{ q.error }}</p>{% else %}
+  <div class="stats health-stats">
+    <div><b>{{ q.stories_24h }}</b><span>news stories</span></div>
+    <div><b>{{ q.threads_24h }}</b><span>multi-article stories</span></div>
+    <div><b>{{ q.unconfirmed_24h }}</b><span>unconfirmed</span></div>
+    <div><b>{{ q.possible_dupes|length }}</b><span>possible duplicates</span></div>
+  </div>
+  {% if q.possible_dupes %}
+  <p class="src">Very similar headlines from <b>different</b> outlets that were <b>not</b> grouped together. If a pair is the same event, send me a screenshot. If they're different events, Radar got it right.</p>
+  <ul class="dupes">
+    {% for d in q.possible_dupes %}
+    <li><a href="{{ url_for('item', item_id=d.a.id) }}">{{ d.a.title }}</a> <span class="src">({{ d.a.source }})</span><br>
+        <a href="{{ url_for('item', item_id=d.b.id) }}">{{ d.b.title }}</a> <span class="src">({{ d.b.source }}) · similarity {{ d.score }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>
+
+{# ---------------- Errors ---------------- #}
+{% set e = h.errors %}
+<section class="block">
+  <h2>Recent errors · {{ e.last_hour if e.ok else '?' }} in the last hour</h2>
+  {% if not e.ok %}<p class="note">Unavailable: {{ e.error }}</p>
+  {% elif not e.recent %}<p class="src">None recorded. 👍</p>
+  {% else %}
+  <pre class="errors">{% for r in e.recent %}[{{ r.at|ago }}] {{ r.message }}
+{% endfor %}</pre>
+  <p class="src">A few errors a day are normal (sites time out, searches get blocked). Copy this box to me if the same error keeps repeating.</p>
+  {% endif %}
+</section>
+<p class="src">Page built in {{ h.overall.built_ms }} ms.</p>
+{% endblock %}

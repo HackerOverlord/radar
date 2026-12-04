@@ -1,0 +1,10 @@
+<div class="diff-grid">
+  <div class="diff-col before">
+    <div class="diff-h">Before · already known</div>
+    <ul>{% for p in d.before %}<li>{{ p }}</li>{% endfor %}</ul>
+  </div>
+  <div class="diff-col new">
+    <div class="diff-h">New in this update</div>
+    <ul>{% for p in d.new %}<li>{{ p }}</li>{% endfor %}</ul>
+  </div>
+</div>

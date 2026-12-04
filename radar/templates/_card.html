@@ -1,0 +1,30 @@
+{# One feed card. Used by the feed page and by the live feed (new stories slide in at the top). #}
+  <li class="card {{ 'is-read' if it.read }}" data-card-id="{{ it.id }}"{% if it.cluster_id %} data-cluster-id="{{ it.cluster_id }}"{% endif %}>
+    <a class="card-link" href="{{ url_for('item', item_id=it.id) }}">
+      <div class="meta">
+        <span class="sev {{ it.severity|sevclass }}" data-sev-id="{{ it.id }}" title="{{ (it.severity|sevlabel) ~ (': ' ~ it.severity_why if it.severity_why else '') }}">{{ it.severity if it.severity is not none else '–' }}</span>
+        <span class="chip cat-{{ it.category or 'other' }}" data-cat-id="{{ it.id }}">{{ it.category or 'other' }}</span>
+        {% if it.kind == 'advisory' %}<span class="chip kit" title="Downloadable lab with the vulnerable and fixed code">🧪 sandbox kit</span>{% endif %}
+        {% if it.extra and it.extra.official %}<span class="chip official" title="Posted by a trusted official account">✔ official</span>{% endif %}
+        {% if it.scored_by == 'keywords' %}<span class="chip pending" title="All AI models were busy, so this score is a keyword guess. AI will re-score it shortly.">⏳ score pending</span>{% endif %}
+        {% if it.disagreement %}<span class="chip disagree" title="Models disagreed on severity">⚖ split</span>{% endif %}
+        {% if it.update_note %}<span class="chip followup" title="A new article added a major development">↻ major update</span>
+        {% elif it|followup %}<span class="chip followup" title="Older story, new article">↻ follow-up</span>{% endif %}
+        <span class="src">{{ it.source }} · {{ it.published|ago }}{% if it|followup %} · first reported {{ it.first_reported|ago }}{% endif %}{% if it.thread_size and it.thread_size > 1 %} · {{ it.thread_size }} articles{% endif %}</span>
+      </div>
+      <h3>{{ it.title }}</h3>
+      {% if it.update_note %}<div class="update-note">🆕 {{ it.update_note }}</div>{% endif %}
+      {% if it.severity_why %}<div class="card-why">Why {{ it.severity }}: {{ it.severity_why }}</div>{% endif %}
+      <p>{{ (it.summary or it.content or '')|truncate(260) }}</p>
+      {% set srcs = it.thread_sources|sourcelist %}
+      {% if srcs|length > 1 %}<div class="outlets">📰 {{ srcs[:3]|join(' · ') }}{% if srcs|length > 3 %} · +{{ srcs|length - 3 }} more{% endif %}</div>{% endif %}
+      {% if it.tags %}<div class="tags">{% for t in it.tags %}<span>#{{ t }}</span>{% endfor %}</div>{% endif %}
+    </a>
+    {% if it.update_diff and it.update_diff.new %}
+    <details class="diff">
+      <summary>What changed</summary>
+      {% with d = it.update_diff %}{% include "_diff.html" %}{% endwith %}
+    </details>
+    {% endif %}
+    <button class="star js-star {{ 'on' if it.starred }}" data-id="{{ it.id }}" aria-label="Save">★</button>
+  </li>
