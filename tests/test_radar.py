@@ -2204,7 +2204,8 @@ def test_phone_mode_tracks_use_and_scripts_are_local_only(env):
     install = open("deploy/termux/install.sh").read()
     assert "RADAR_HOST 127.0.0.1" in install and "RADAR_IDLE_STOP_MINUTES 5 30" in install
     assert "RADAR_IDLE_MAX_MINUTES 30" in install
-    assert "AGENT_COUNT 2 4" in install
+    assert "AGENT_COUNT" not in install          # same 4-scout team as the PC
+    assert "AGENT_COUNT=4" in open("deploy/termux/update.sh").read()
     assert "chmod 600 .env" in install
     reqs = open("deploy/termux/requirements-phone.txt").read()
     assert "pystray" not in reqs and "pillow" not in reqs.lower()
@@ -2313,3 +2314,39 @@ def test_phone_alerts_page_and_test_button(env, monkeypatch):
         tok = s["csrf"]
     r = c.post("/phone/test-alert", data={"csrf": tok})
     assert r.status_code == 302
+
+
+
+def test_duckduckgo_without_ddgs(env, monkeypatch):
+    """Phones (Termux) can't install ddgs: DuckDuckGo and social search use the plain HTML page instead."""
+    from radar import search
+    page = '''<html><body>
+    <div class="result"><h2 class="result__title"><a rel="nofollow" class="result__a"
+      href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fx.com%2Fresearcher%2Fstatus%2F123&amp;rut=x">Huge <b>AI</b> leak</a></h2>
+      <a class="result__snippet" href="//duckduckgo.com/l/?uddg=x">Someone says the <b>model</b> weights leaked</a></div>
+    <div class="result"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Ad</a></div>
+    <div class="result"><a class="result__a" href="https://news.example/story">Plain link</a></div>
+    </body></html>'''
+    calls = []
+
+    class R:
+        status_code = 200
+        text = page
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(search, "_have_ddgs", lambda: False)
+    monkeypatch.setattr(search.requests, "post", lambda url, **k: calls.append((url, k)) or R())
+    monkeypatch.setattr(search, "_polite", lambda *a, **k: None)
+    res = search.duckduckgo("ai leak")
+    assert [r["url"] for r in res] == ["https://x.com/researcher/status/123", "https://news.example/story"]
+    assert res[0]["title"] == "Huge AI leak" and "weights leaked" in res[0]["snippet"] and res[1]["snippet"] == ""
+    assert calls[0][1]["data"]["df"] == "d"
+    soc = search.social("ai leak")
+    assert [s["url"] for s in soc] == ["https://x.com/researcher/status/123"]
+    assert soc[0]["source"].endswith("post") and "site:" in calls[1][1]["data"]["q"]
+    # captcha page: back off instead of hammering
+    R.status_code = 202
+    import pytest as _p
+    with _p.raises(RuntimeError):
+        search.duckduckgo("x")

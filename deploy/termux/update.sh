@@ -14,4 +14,9 @@ if grep -q '^RADAR_IDLE_STOP_MINUTES=30$' .env; then
   echo "Radar now stops 5 minutes after you leave, once it has finished scoring (30 minutes at most)."
 fi
 grep -q '^RADAR_IDLE_MAX_MINUTES=' .env || echo 'RADAR_IDLE_MAX_MINUTES=30' >> .env
+# Same agent team as the PC: 4 scouts (older phone installs were set to 2)
+if grep -q '^AGENT_COUNT=2$' .env; then
+  sed -i 's/^AGENT_COUNT=2$/AGENT_COUNT=4/' .env
+  echo "Agent team: now 4 scouts, the same as the PC."
+fi
 echo "Radar updated ($(git log -1 --format='%h %s')). Start it again from the widget."

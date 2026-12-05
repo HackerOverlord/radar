@@ -2,7 +2,7 @@
 
   google_news   Google News search (RSS)
   bing_news     Bing News search (RSS)
-  duckduckgo    DuckDuckGo news (needs the optional `ddgs` package)
+  duckduckgo    DuckDuckGo news (uses the `ddgs` package when installed, DuckDuckGo's plain HTML page otherwise)
   hackernews    Hacker News stories (Algolia API)
   reddit        r/netsec, r/cybersecurity, r/LocalLLaMA ... (may be blocked without login)
   mastodon      infosec.exchange hashtag timelines (where many researchers post instead of X)
@@ -126,11 +126,60 @@ def _ddg_call(fn):
         raise
 
 
-def duckduckgo(q):
+DDG_HTML = "https://html.duckduckgo.com/html/"
+_DDG_LINK_RE = re.compile(r'<a[^>]*class="[^"]*\bresult__a\b[^"]*"[^>]*>(.*?)</a>', re.S)
+_DDG_HREF_RE = re.compile(r'href="([^"]+)"')
+_DDG_SNIPPET_RE = re.compile(r'class="[^"]*\bresult__snippet\b[^"]*"[^>]*>(.*?)</(?:a|div|td)>', re.S)
+
+
+def _ddg_html(tool, query, max_results=20):
+    """DuckDuckGo's plain HTML page, for devices where the `ddgs` package can't be installed (Android/Termux:
+    it needs a compiled library with no phone build). Same results as ddgs' text search, past day only.
+    Returns dicts shaped like ddgs': title, href, body."""
+    _polite(tool, 3.0)
+    r = requests.post(DDG_HTML, data={"q": query, "kl": "ca-en", "df": "d"}, timeout=20,
+                      headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+                                             "(KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"})
+    if r.status_code in (202, 403, 429) or "anomaly" in r.text[:5000].lower():
+        _note_rate_limit(tool)  # DuckDuckGo asked for a captcha: leave it alone for 10 minutes
+        raise RuntimeError(f"{tool}: DuckDuckGo is rate-limiting (HTTP {r.status_code})")
+    r.raise_for_status()
+    out = []
+    links = list(_DDG_LINK_RE.finditer(r.text))
+    for i, m in enumerate(links):
+        tag = m.group(0)[:m.group(0).find(">") + 1]
+        href_m = _DDG_HREF_RE.search(tag)
+        if not href_m:
+            continue
+        title = m.group(1)
+        rest = r.text[m.end():links[i + 1].start() if i + 1 < len(links) else len(r.text)]
+        snip = _DDG_SNIPPET_RE.search(rest)
+        body = snip.group(1) if snip else ""
+        href = html.unescape(href_m.group(1))
+        if "duckduckgo.com/l/" in href:   # redirect link: the real address is in uddg=
+            href = parse_qs(urlparse(href if href.startswith("http") else "https:" + href).query).get("uddg", [""])[0]
+        if not href.startswith("http") or "duckduckgo.com/y.js" in href:
+            continue   # ads
+        out.append({"title": _text(title), "href": href, "body": _text(body)})
+        if len(out) >= max_results:
+            break
+    return out
+
+
+def _have_ddgs():
     try:
-        from ddgs import DDGS
+        import ddgs  # noqa: F401
+        return True
     except ImportError:
-        return []
+        return False
+
+
+def duckduckgo(q):
+    if not _have_ddgs():
+        return [{"title": r["title"], "url": r["href"], "source": urlparse(r["href"]).netloc.removeprefix("www."),
+                 "published": None, "snippet": r["body"][:400], "tool": "duckduckgo"}
+                for r in _ddg_html("duckduckgo", q, 15)]
+    from ddgs import DDGS
     _polite("duckduckgo", 2.0)
     out = []
     for r in _ddg_call(lambda: DDGS(timeout=15).news(q, region="ca-en", timelimit="d", max_results=15)):
@@ -198,17 +247,18 @@ SOCIAL_SITES = {
 def social(q):
     """Public social-media posts that search engines have indexed in the last day, found through
     DuckDuckGo with site: filters (no Google API exists for this any more). Free, no key."""
-    try:
-        from ddgs import DDGS
-    except ImportError:
-        return []
     sites = config.SOCIAL_SEARCH_SITES
     if not sites:
         return []
-    _polite("social", 3.0)
     query = f"{q} (" + " OR ".join(f"site:{d}" for d in sites) + ")"
+    if _have_ddgs():
+        from ddgs import DDGS
+        _polite("social", 3.0)
+        results = _ddg_call(lambda: DDGS(timeout=15).text(query, region="ca-en", timelimit="d", max_results=20))
+    else:
+        results = _ddg_html("social", query, 20)
     out = []
-    for r in _ddg_call(lambda: DDGS(timeout=15).text(query, region="ca-en", timelimit="d", max_results=20)):
+    for r in results:
         url = r.get("href") or ""
         dom = urlparse(url).netloc.removeprefix("www.").removeprefix("m.")
         site = next((name for d, name in SOCIAL_SITES.items() if dom == d or dom.endswith("." + d)), None)

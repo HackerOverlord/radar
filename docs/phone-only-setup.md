@@ -10,7 +10,10 @@ Phone ── Termux ── Radar on 127.0.0.1 (only this phone can open it)
 
 - **Private:** it listens only on the phone itself. Nothing is reachable from outside; Tailscale isn't
   needed for this.
-- **Separate:** its own keys, feed, stars and recaps. Nothing syncs with your PC.
+- **Same Radar as the PC:** the same code, feeds, 4-scout agent team and search tools (DuckDuckGo and
+  social-post search included). Only the battery-saving smart stop is phone-specific.
+- **Separate:** its own keys, feed, stars and recaps. Nothing syncs with your PC. Because it only searches
+  while it's open, it finds fewer agent and unconfirmed stories than a PC that runs all day.
 - **Battery:** it uses battery only while it runs. Once you leave, it finishes scoring and stops itself
   (usually about 5 minutes later; never more than 30).
 - **Alerts while it runs.** Big new stories (8+) pop up as normal Android notifications while Radar is

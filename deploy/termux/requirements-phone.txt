@@ -1,4 +1,6 @@
 # What Radar needs on a phone (Termux). The desktop-only parts (tray icon, Windows web push) are left out.
+# ddgs is left out too (it needs a compiled library with no Android build): DuckDuckGo and social-post
+# search use DuckDuckGo's plain HTML page instead, so the agent team has the same search tools as the PC.
 Flask>=3.0,<4
 requests>=2.31
 feedparser>=6.0
