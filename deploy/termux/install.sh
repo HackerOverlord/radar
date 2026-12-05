@@ -48,7 +48,7 @@ SHORTCUT
 chmod 700 "$HOME/.shortcuts/Radar"
 mkdir -p "$HOME/.shortcuts/icons"
 cp radar/static/icon-192.png "$HOME/.shortcuts/icons/Radar.png"   # Radar's logo on the widget
-chmod +x deploy/termux/radar.sh deploy/termux/update.sh
+git config core.fileMode false   # the scripts run through bash, so their file flags don't matter
 
 say "Done"
 echo "Next: add your API keys:   nano ~/radar/.env"
