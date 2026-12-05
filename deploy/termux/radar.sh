@@ -26,11 +26,19 @@ if curl -fsS "$URL/healthz" >/dev/null 2>&1; then   # already running: just open
   termux-open-url "$URL"
   exit 0
 fi
+is_radar() {   # is this process id really a running Radar? (a leftover file can point at anything)
+  [ -n "$1" ] && [ -r "/proc/$1/cmdline" ] && tr '\0' ' ' < "/proc/$1/cmdline" | grep -q "radar.server"
+}
 # Tapped again while Radar is still starting up: wait for that copy instead of starting a second one
-if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-  echo "Radar is already starting, opening it in a moment..."
-  wait_and_open 90 && exit 0
-  echo "Radar is taking too long. Last log lines:"; tail -n 20 data/radar.log; exit 1
+if [ -f "$PIDFILE" ]; then
+  OLD="$(cat "$PIDFILE" 2>/dev/null)"
+  if is_radar "$OLD"; then
+    echo "Radar is already starting, opening it in a moment..."
+    wait_and_open 60 && exit 0
+    echo "That copy of Radar isn't answering, restarting it..."
+    kill "$OLD" 2>/dev/null; sleep 3; kill -9 "$OLD" 2>/dev/null
+  fi
+  rm -f "$PIDFILE"   # leftover from a run that was closed suddenly (e.g. Exit in Termux)
 fi
 
 termux-wake-lock                    # keep scanning while you use other apps or the screen is off
