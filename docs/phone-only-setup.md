@@ -13,17 +13,19 @@ Phone ── Termux ── Radar on 127.0.0.1 (only this phone can open it)
 - **Separate:** its own keys, feed, stars and recaps. Nothing syncs with your PC.
 - **Battery:** it uses battery only while it runs. Once you leave, it finishes scoring and stops itself
   (usually about 5 minutes later; never more than 30).
-- **No alerts while it's closed.** Nothing watches the news when Radar isn't running; you see big stories
-  the next time you open it. (Phone push alerts aren't available in this mode.)
+- **Alerts while it runs.** Big new stories (8+) pop up as normal Android notifications while Radar is
+  running. Once it stops itself, nothing watches the news; you see big stories the next time you open it.
 
 Time: about 20 minutes the first time.
 
 ---
 
-## 1. Install Termux and Termux:Widget (from F-Droid, not the Play Store)
+## 1. Install Termux, Termux:Widget and Termux:API (from F-Droid, not the Play Store)
 1. On the phone, open **f-droid.org** in Chrome and install the **F-Droid** app (allow "install unknown
    apps" for Chrome when Android asks).
-2. In F-Droid, install **Termux** and **Termux:Widget**.
+2. In F-Droid, install **Termux**, **Termux:Widget** and **Termux:API** (Termux:API shows Radar's alerts).
+3. Open **Termux:API** once and allow its notifications if Android asks (Settings → Apps → Termux:API →
+   Notifications → on).
 
 > The Play Store version of Termux is old and no longer works properly. Use F-Droid's.
 
@@ -72,6 +74,13 @@ on the widget is all you do.
 
 Change these in `~/radar/.env`: `RADAR_IDLE_STOP_MINUTES=` (the 5) and `RADAR_IDLE_MAX_MINUTES=` (the 30).
 
+## Alerts
+While Radar runs, stories rated **8+** that were first reported in the last **6 hours** appear as
+notifications (tap one to open the story). Open **🔔** in Radar and press **Send a test alert** to check.
+Change them in `~/radar/.env`: `RADAR_PHONE_ALERT_MIN=` (the 8) and `RADAR_PHONE_ALERT_HOURS=` (the 6).
+For alerts all day even when Radar is closed, something has to keep running: your PC's Radar (alerts
+reach the phone over Tailscale while the PC is on) or a cloud server ([cloud-setup.md](cloud-setup.md)).
+
 ## Separate keys
 Providers count free limits per account / project / organization, not per key:
 - **Gemini:** create the key in a **new project** in Google AI Studio. It gets its own limits.
@@ -91,6 +100,7 @@ bash ~/radar/deploy/termux/update.sh
 | "Radar didn't start" | It prints the last log lines; or run `tail -n 50 ~/radar/data/radar.log` |
 | Chrome says the page can't be reached | Radar stopped (you'd left and it finished, or Android closed it). Tap the widget again |
 | It stops while you're switching apps | Re-check step 2 (Unrestricted battery, not a sleeping app) |
+| No alerts / "Termux:API didn't answer" | Install the **Termux:API** app from F-Droid, allow its notifications, run `pkg install termux-api`, restart Radar |
 | `pkg` errors about mirrors | Run `termux-change-repo`, pick any mirror, then rerun the installer |
 
 ## Removing it

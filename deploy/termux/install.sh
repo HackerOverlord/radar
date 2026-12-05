@@ -9,7 +9,7 @@ cd "$APP_DIR"
 
 say "1/4 Installing Python and tools"
 pkg update -y
-pkg install -y python git curl
+pkg install -y python git curl termux-api   # termux-api: phone alerts
 
 say "2/4 Installing what Radar needs (a few minutes the first time)"
 python -m venv .venv

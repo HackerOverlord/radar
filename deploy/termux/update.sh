@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$HOME/radar"
 git config core.fileMode false          # ignore file-permission flags (not real changes)
 git pull --ff-only
+command -v termux-notification >/dev/null || pkg install -y termux-api   # phone alerts
 .venv/bin/pip install -q -r deploy/termux/requirements-phone.txt
 # Smart stop: the old fixed 30-minute timer becomes "5 minutes after you leave, once scoring is done"
 if grep -q '^RADAR_IDLE_STOP_MINUTES=30$' .env; then

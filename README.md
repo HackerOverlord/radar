@@ -60,7 +60,8 @@ flask --app radar.web run     # terminal 2: open http://127.0.0.1:5000
 
 ### On your phone itself (no PC, no cloud)
 Radar can run on an Android phone in Termux: tap its icon, it catches up on the news, and once you've
-left it finishes scoring and stops by itself (about 5 minutes later, 30 at most) to save battery.
+left it finishes scoring and stops by itself (about 5 minutes later, 30 at most) to save battery. Big
+new stories pop up as Android notifications while it runs.
 Private to the phone, no account or card. Step-by-step:
 **[docs/phone-only-setup.md](docs/phone-only-setup.md)**.
 

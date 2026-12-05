@@ -27,7 +27,12 @@ h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .logo { width: 26px; height: 26px; }
 .top-actions { display: flex; gap: 6px; }
 .top-actions form { margin: 0; }
-.wrap { max-width: 860px; margin: 0 auto; padding: 12px 14px 40px; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 12px 14px 40px; min-width: 0; }
+/* Never let one long word or link (a URL, a hash, a CVE list) make the page wider than the screen */
+html, body { max-width: 100%; overflow-x: hidden; }
+.wrap *, .card, .card * { min-width: 0; overflow-wrap: anywhere; }
+.wrap img, .wrap video, .wrap iframe, .wrap pre, .wrap table { max-width: 100%; }
+.wrap pre { overflow-x: auto; }
 
 .btn {
   display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer;

@@ -550,8 +550,11 @@ def notifications():
     devices = webpush.devices()
     # A PC already registered through your everyday browser (Radar's window has its own profile)
     pc_label = next((d["label"] for d in devices if "windows" in (d.get("label") or "").lower()), "")
+    from . import phonealert
     return render_template("notifications.html", devices=devices, cats=webpush.ALL_CATEGORIES,
                            secure=secure, tz=config.TIMEZONE, pc_label=pc_label,
+                           phone_alert=phonealert.status(), phone_alert_min=phonealert.min_severity(),
+                           phone_alert_hours=phonealert.fresh_hours(),
                            desktop_app=bool(os.environ.get("RADAR_DESKTOP"))
                            and from_this_pc())
 
@@ -624,6 +627,16 @@ def push_test():
                                           "url": "/notifications", "tag": "radar-test", "severity": 0}))
     flash(f"Test sent to {sent} device(s)." if sent else
           "Couldn't deliver the test. Check the device list below for the error.")
+    return redirect(url_for("notifications"))
+
+
+@app.post("/phone/test-alert")
+@login_required
+def phone_test_alert():
+    from . import phonealert
+    ok = phonealert.notify("✅ Radar test alert", "Alerts are working on this phone.", tag="radar-test")
+    flash("Test alert sent: check your notifications." if ok else
+          "Couldn't show the alert. " + phonealert.status()[1])
     return redirect(url_for("notifications"))
 
 

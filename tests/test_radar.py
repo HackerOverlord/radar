@@ -2233,7 +2233,7 @@ def test_phone_mode_hides_password_banner_and_explains_alerts(env, monkeypatch):
     monkeypatch.setenv("RADAR_PHONE", "1")
     assert "No APP_PASSWORD set" not in c.get("/").get_data(as_text=True)
     page = c.get("/notifications").get_data(as_text=True)
-    assert "Alerts are off while Radar runs on the phone" in page and 'id="push-enable"' not in page
+    assert "Send a test alert" in page and 'id="push-enable"' not in page
     assert "Your devices" not in page
     launcher = open("deploy/termux/radar.sh").read()
     assert "export RADAR_PHONE=1" in launcher and ".shortcuts/icons/Radar.png" in launcher
@@ -2249,6 +2249,7 @@ def test_smart_stop_waits_for_you_to_leave_and_for_scoring_to_finish():
 
 def test_busy_while_a_round_runs_or_articles_wait_for_a_score(env, monkeypatch):
     from radar import db, pipeline
+    monkeypatch.setattr(pipeline, "_running", 0)     # ignore rounds other tests left running in the background
     with db.tx() as c:                               # start from "everything already scored"
         c.execute("UPDATE items SET analysed = 1 WHERE analysed = 0")
     monkeypatch.setattr(pipeline, "_run_cycle", lambda *a, **k: pipeline.busy())
@@ -2258,3 +2259,57 @@ def test_busy_while_a_round_runs_or_articles_wait_for_a_score(env, monkeypatch):
                     "title": "Something new", "summary": "", "published": db.now_iso(), "category": "cyber"})
     assert pipeline.busy() is True                   # an article is waiting for its AI score
 
+
+
+def test_page_never_wider_than_the_screen():
+    css = open("radar/static/style.css").read()
+    assert "overflow-wrap: anywhere" in css and "html, body { max-width: 100%; overflow-x: hidden; }" in css
+
+
+def test_phone_alerts_through_termux_api(env, monkeypatch, tmp_path):
+    import stat
+    from datetime import datetime, timedelta, timezone
+    from radar import db, notify, phonealert
+    # a stand-in termux-notification that records what it was asked to show
+    log_file = tmp_path / "shown.txt"
+    fake = tmp_path / "termux-notification"
+    fake.write_text(f'#!/bin/sh\necho "$@" >> {log_file}\n')
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}:" + __import__("os").environ["PATH"])
+    monkeypatch.setenv("RADAR_PHONE", "1")
+    monkeypatch.setattr(phonealert, "_disabled_reason", None)
+    now = datetime.now(timezone.utc)
+    with db.tx() as c:
+        c.execute("UPDATE items SET alerted = 1")
+    db.insert_item({"uid": "pa-new", "kind": "news", "source": "Test", "url": "https://e.com/n",
+                    "title": "Critical zero-day under attack", "published": now.isoformat()})
+    db.insert_item({"uid": "pa-old", "kind": "news", "source": "Test", "url": "https://e.com/o",
+                    "title": "Old big breach from yesterday", "published": (now - timedelta(hours=30)).isoformat()})
+    db.insert_item({"uid": "pa-low", "kind": "news", "source": "Test", "url": "https://e.com/l",
+                    "title": "Minor tool update", "published": now.isoformat()})
+    with db.tx() as c:
+        c.execute("UPDATE items SET analysed = 2, severity = 9 WHERE uid IN ('pa-new', 'pa-old')")
+        c.execute("UPDATE items SET analysed = 2, severity = 3 WHERE uid = 'pa-low'")
+    notify.alert_new_critical(lambda m: None)
+    shown = log_file.read_text()
+    assert "Critical zero-day under attack" in shown       # fresh + 9/10: alerts
+    assert "Old big breach" not in shown                    # too old: waits in the feed instead
+    assert "Minor tool update" not in shown                 # below 8
+    assert "termux-open-url http://127.0.0.1:" in shown     # tapping it opens the story
+    left = db.connect().execute("SELECT COUNT(*) FROM items WHERE alerted = 0").fetchone()[0]
+    assert left == 0                                         # each story is handled once
+
+
+def test_phone_alerts_page_and_test_button(env, monkeypatch):
+    from radar import phonealert, web
+    monkeypatch.setenv("RADAR_PHONE", "1")
+    monkeypatch.setattr(phonealert, "_disabled_reason", None)
+    c = web.app.test_client()
+    with c.session_transaction() as s:
+        s["auth"] = True
+    page = c.get("/notifications").get_data(as_text=True)
+    assert "Send a test alert" in page and ("Alerts are on" in page or "termux-api" in page)
+    with c.session_transaction() as s:
+        tok = s["csrf"]
+    r = c.post("/phone/test-alert", data={"csrf": tok})
+    assert r.status_code == 302

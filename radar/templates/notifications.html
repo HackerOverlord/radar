@@ -6,9 +6,21 @@
 
 {% if phone_mode %}
 <section class="block">
-  <h2>This device</h2>
-  <p>Alerts are off while Radar runs on the phone itself: nothing is watching the news when Radar is closed,
-  so there's nothing to alert you from. Big stories are waiting at the top of your feed when you open it.</p>
+  <h2>This phone</h2>
+  {% if phone_alert[0] %}
+  <p>✅ <b>Alerts are on while Radar is running.</b> Stories rated <b>{{ phone_alert_min }}+</b> that were first
+  reported in the last {{ '%g' % phone_alert_hours }} hours pop up as notifications; tap one to open the story.</p>
+  {% else %}
+  <p>⚠️ <b>Alerts aren't working yet.</b> {{ phone_alert[1] }}</p>
+  {% endif %}
+  <p class="src">Radar can only alert you while it's running: once it stops itself (a few minutes after you leave,
+  when the catch-up is done) nothing is watching the news. Older big stories wait at the top of your feed instead.</p>
+  <form method="post" action="{{ url_for('phone_test_alert') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn">📨 Send a test alert</button>
+  </form>
+  <p class="src">Change the level with <code>RADAR_PHONE_ALERT_MIN=</code> and the time window with
+  <code>RADAR_PHONE_ALERT_HOURS=</code> in <code>~/radar/.env</code>.</p>
 </section>
 {% else %}
 <section class="block" id="push-box"{% if desktop_app and pc_label %} data-pc-label="{{ pc_label }}"{% endif %}>
