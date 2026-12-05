@@ -9,6 +9,9 @@ cd "$APP_DIR"
 
 say "1/4 Installing Python and tools"
 pkg update -y
+# Upgrade everything together: installing one new package next to old ones can leave mismatched
+# libraries (e.g. a new libcurl with an old openssl breaks git and curl)
+pkg upgrade -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
 pkg install -y python git curl termux-api   # termux-api: phone alerts
 
 say "2/4 Installing what Radar needs (a few minutes the first time)"

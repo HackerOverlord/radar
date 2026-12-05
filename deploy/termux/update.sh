@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$HOME/radar"
 git config core.fileMode false          # ignore file-permission flags (not real changes)
+# Keep Termux's own packages in step first (mismatched libraries break git and curl)
+pkg upgrade -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
 git pull --ff-only
 command -v termux-notification >/dev/null || pkg install -y termux-api   # phone alerts
 .venv/bin/pip install -q -r deploy/termux/requirements-phone.txt
