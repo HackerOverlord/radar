@@ -13,6 +13,9 @@ import signal
 import sys
 
 
+STOP_GRACE_SECONDS = 20
+
+
 def stop_reason(away_minutes, busy, idle_minutes, max_minutes):
     """Phone mode's 'smart stop': why Radar should stop now, or None to keep going.
     It waits until you've been away `idle_minutes` AND nothing is left to do (no round running, no
@@ -73,7 +76,13 @@ def main(argv=None):
                 if reason:
                     logging.info("Stopping to save battery: %s", reason)
                     os.kill(os.getpid(), signal.SIGTERM)
-                    return
+                    # A scoring round that's still running (e.g. waiting on a rate-limited AI) would keep
+                    # Python alive until it finishes. Give it a moment, then stop for real. The database
+                    # is safe: every change is saved completely or not at all.
+                    time.sleep(STOP_GRACE_SECONDS)
+                    logging.warning("Background work didn't finish within %ss, stopping now", STOP_GRACE_SECONDS)
+                    logging.shutdown()
+                    os._exit(0)
 
         threading.Thread(target=watch_idle, name="idle-stop", daemon=True).start()
         logging.info("Radar will stop %g minutes after you leave, once it has finished scoring "
