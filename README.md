@@ -26,7 +26,8 @@ It runs on your own computer, with free AI plans, and keeps your keys and data o
 - **Spoken recaps.** "What happened since my last recap?" Radar picks the top stories and narrates them,
   with speed control, voice or typed questions (answers sized to the question), recap of a single
   story, *Find a story*, a list of what it didn't cover, and **past recaps you can replay word for word**.
-- **Alerts** on your PC or phone (Web Push) for stories above the score you choose, with quiet hours.
+- **Alerts** on your PC or phone (Web Push) for stories above the score you choose, with quiet hours;
+  the phone-only version shows its own Android alerts while it runs.
 - **Agent team.** AI scouts search the web for stories the feeds miss, with a fact-checker that marks
   unverified claims as **[unconfirmed]**.
 - **Government sources.** CISA (advisories + exploited-vulnerability list), UK NCSC, Australia's ACSC,
@@ -178,9 +179,11 @@ radar/recap.py       spoken recaps, single-story recaps, questions, past recaps
 radar/llm.py         multi-provider client (OpenAI-compatible APIs)
 radar/budget.py      daily AI budget: pacing, priorities, midnight reset
 radar/webpush.py     Web Push alerts;  radar/notify.py: ntfy alerts
+radar/phonealert.py  alerts when Radar runs on the phone itself (Termux:API)
 radar/pipeline.py    one refresh cycle;  radar/worker.py: the schedules
 radar/web.py         Flask app, auth, API, PWA
 radar/desktop.py     Windows tray app
+radar/server.py      headless/phone mode (one process, smart stop);  deploy/: server and phone installers
 tests/test_radar.py  end-to-end tests (all network faked)
 ```
 
