@@ -4,6 +4,13 @@
 <a class="back" href="{{ back_url }}">← Back</a>
 <h1>🔔 Notifications</h1>
 
+{% if phone_mode %}
+<section class="block">
+  <h2>This device</h2>
+  <p>Alerts are off while Radar runs on the phone itself: nothing is watching the news when Radar is closed,
+  so there's nothing to alert you from. Big stories are waiting at the top of your feed when you open it.</p>
+</section>
+{% else %}
 <section class="block" id="push-box"{% if desktop_app and pc_label %} data-pc-label="{{ pc_label }}"{% endif %}>
   <h2>This device</h2>
   <p id="push-status">Checking…</p>
@@ -16,7 +23,9 @@
   <p class="note">You're on a plain <code>http://</code> address. Browsers only allow notifications on <code>https://</code> (or <code>localhost</code> on the computer itself). Follow the phone setup below to get an https address.</p>
   {% endif %}
 </section>
+{% endif %}
 
+{% if not phone_mode %}
 <section class="block">
   <h2>Your devices · {{ devices|length }}</h2>
   {% if not devices %}
@@ -56,6 +65,7 @@
   </form>
   {% endif %}
 </section>
+{% endif %}
 
 <section class="block">
   <h2>How alerts work</h2>

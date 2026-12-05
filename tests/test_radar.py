@@ -2233,3 +2233,19 @@ def test_push_key_explains_when_push_libraries_are_missing(env, monkeypatch):
         s["auth"] = True
     r = c.get("/push/key")
     assert r.status_code == 501 and "phone" in r.get_json()["error"]
+
+
+def test_phone_mode_hides_password_banner_and_explains_alerts(env, monkeypatch):
+    from radar import web
+    c = web.app.test_client()
+    monkeypatch.delenv("RADAR_PHONE", raising=False)
+    from radar import config
+    monkeypatch.setattr(config, "APP_PASSWORD", "")
+    assert "No APP_PASSWORD set" in c.get("/").get_data(as_text=True)
+    monkeypatch.setenv("RADAR_PHONE", "1")
+    assert "No APP_PASSWORD set" not in c.get("/").get_data(as_text=True)
+    page = c.get("/notifications").get_data(as_text=True)
+    assert "Alerts are off while Radar runs on the phone" in page and 'id="push-enable"' not in page
+    assert "Your devices" not in page
+    launcher = open("deploy/termux/radar.sh").read()
+    assert "export RADAR_PHONE=1" in launcher and ".shortcuts/icons/Radar.png" in launcher

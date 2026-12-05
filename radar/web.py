@@ -187,7 +187,13 @@ def inject():
     back = session.get("last_list") or "/"
     if not back.startswith("/") or back.startswith("//"):
         back = "/"
-    return {"csrf_token": csrf_token, "auth_enabled": auth_enabled(), "asset_v": _asset_version(), "back_url": back}
+    return {"csrf_token": csrf_token, "auth_enabled": auth_enabled(), "asset_v": _asset_version(), "back_url": back,
+            "phone_mode": phone_mode()}
+
+
+def phone_mode():
+    """Radar running on the phone itself (Termux). Only that phone can reach it, and there are no alerts."""
+    return os.environ.get("RADAR_PHONE") == "1"
 
 
 # --- template filters --------------------------------------------------------------

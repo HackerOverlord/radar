@@ -36,7 +36,7 @@
       {% endif %}
     </div>
   </header>
-  {% if not auth_enabled and request.endpoint != 'login' %}
+  {% if not auth_enabled and not phone_mode and request.endpoint != 'login' %}
   <div class="warn">No APP_PASSWORD set — anyone who can reach this server can use it. Fine on localhost, not on the internet.</div>
   {% endif %}
   {% with msgs = get_flashed_messages() %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endwith %}

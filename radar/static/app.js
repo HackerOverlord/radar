@@ -235,7 +235,9 @@
               + "then press Ctrl+Shift+R and click Enable again.");
           });
         if (perm !== "granted") { say("Permission not granted."); return; }
-        const { key } = await (await fetch("/push/key", { credentials: "same-origin" })).json();
+        const keyResp = await fetch("/push/key", { credentials: "same-origin" });
+        const { key, error } = await keyResp.json();
+        if (!keyResp.ok || !key) throw new Error(error || "Radar couldn't provide a notification key");
         const reg = await step("Starting Radar's background helper…", navigator.serviceWorker.ready, 15);
         const sub = await step("Connecting to the browser's push service…",
           reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }), 30);

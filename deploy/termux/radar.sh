@@ -3,6 +3,13 @@
 # It catches up on news, opens in your browser, and stops by itself after 30 minutes without use.
 cd "$HOME/radar"
 URL="http://127.0.0.1:5000"
+export RADAR_PHONE=1                 # phone mode: no password banner, alerts explained as off
+
+# Radar's own logo for the home-screen shortcut (Termux:Widget reads ~/.shortcuts/icons/<name>.png)
+if [ ! -f "$HOME/.shortcuts/icons/Radar.png" ]; then
+  mkdir -p "$HOME/.shortcuts/icons"
+  cp radar/static/icon-192.png "$HOME/.shortcuts/icons/Radar.png" 2>/dev/null || true
+fi
 
 if curl -fsS "$URL/healthz" >/dev/null 2>&1; then
   termux-open-url "$URL"

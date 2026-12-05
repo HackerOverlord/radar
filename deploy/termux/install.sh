@@ -46,6 +46,8 @@ cat > "$HOME/.shortcuts/Radar" <<'SHORTCUT'
 exec bash "$HOME/radar/deploy/termux/radar.sh"
 SHORTCUT
 chmod 700 "$HOME/.shortcuts/Radar"
+mkdir -p "$HOME/.shortcuts/icons"
+cp radar/static/icon-192.png "$HOME/.shortcuts/icons/Radar.png"   # Radar's logo on the widget
 chmod +x deploy/termux/radar.sh deploy/termux/update.sh
 
 say "Done"
