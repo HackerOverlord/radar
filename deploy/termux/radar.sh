@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Starts Radar on the phone (or just opens it if it's already running).
-# It catches up on news, opens in your browser, and stops by itself after 30 minutes without use.
+# It catches up on news, opens in your browser, and once you leave it finishes scoring and stops by itself.
 cd "$HOME/radar"
 URL="http://127.0.0.1:5000"
 export RADAR_PHONE=1                 # phone mode: no password banner, alerts explained as off
@@ -30,6 +30,7 @@ for _ in $(seq 1 60); do
 done
 termux-open-url "$URL"
 echo "Radar is running. You can switch apps; it keeps catching up in the background."
-echo "It stops by itself after 30 minutes without use. To stop now: press Ctrl+C here, or Exit on the Termux notification."
+echo "Once you leave, it finishes scoring and stops by itself (about 5 minutes later, 30 at most)."
+echo "To stop now: press Ctrl+C here, or Exit on the Termux notification."
 wait "$PID"
 echo "Radar stopped."

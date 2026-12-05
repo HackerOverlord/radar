@@ -1,8 +1,8 @@
 # Running Radar on your phone itself (no PC, no cloud)
 
 This puts a complete Radar **on your Android phone**. It starts when you tap its icon, catches up on the
-news since last time (like your PC does when you turn it on), and stops by itself after 30 minutes
-without use. No computer, no cloud account, no card.
+news since last time (like your PC does when you turn it on), and once you've left it finishes scoring and
+stops by itself. No computer, no cloud account, no card.
 
 ```
 Phone ── Termux ── Radar on 127.0.0.1 (only this phone can open it)
@@ -11,7 +11,8 @@ Phone ── Termux ── Radar on 127.0.0.1 (only this phone can open it)
 - **Private:** it listens only on the phone itself. Nothing is reachable from outside; Tailscale isn't
   needed for this.
 - **Separate:** its own keys, feed, stars and recaps. Nothing syncs with your PC.
-- **Battery:** it uses battery only while it runs. It stops itself after 30 minutes without use.
+- **Battery:** it uses battery only while it runs. Once you leave, it finishes scoring and stops itself
+  (usually about 5 minutes later; never more than 30).
 - **No alerts while it's closed.** Nothing watches the news when Radar isn't running; you see big stories
   the next time you open it. (Phone push alerts aren't available in this mode.)
 
@@ -65,10 +66,11 @@ on the widget is all you do.
 ## Day to day
 - **Open:** tap **Radar** on the widget. If it's already running, it just opens.
 - **Switch apps freely:** it keeps catching up in the background (you'll see a Termux notification).
-- **Stop:** it stops by itself 30 minutes after you last used it. To stop at once, tap **Exit** on the
-  Termux notification.
+- **Stop:** the "smart stop" handles it. Radar keeps going while you use it; once you've been away
+  **5 minutes and** it has finished scoring, it stops. If scoring is stuck (AI budget used up, rate
+  limits), it stops after **30 minutes** anyway. To stop at once, tap **Exit** on the Termux notification.
 
-Change the 30 minutes with `RADAR_IDLE_STOP_MINUTES=` in `~/radar/.env`.
+Change these in `~/radar/.env`: `RADAR_IDLE_STOP_MINUTES=` (the 5) and `RADAR_IDLE_MAX_MINUTES=` (the 30).
 
 ## Separate keys
 Providers count free limits per account / project / organization, not per key:
@@ -87,7 +89,7 @@ bash ~/radar/deploy/termux/update.sh
 | What you see | What to do |
 |---|---|
 | "Radar didn't start" | It prints the last log lines; or run `tail -n 50 ~/radar/data/radar.log` |
-| Chrome says the page can't be reached | Radar stopped (30 minutes idle, or Android closed it). Tap the widget again |
+| Chrome says the page can't be reached | Radar stopped (you'd left and it finished, or Android closed it). Tap the widget again |
 | It stops while you're switching apps | Re-check step 2 (Unrestricted battery, not a sleeping app) |
 | `pkg` errors about mirrors | Run `termux-change-repo`, pick any mirror, then rerun the installer |
 

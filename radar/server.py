@@ -13,6 +13,20 @@ import signal
 import sys
 
 
+def stop_reason(away_minutes, busy, idle_minutes, max_minutes):
+    """Phone mode's 'smart stop': why Radar should stop now, or None to keep going.
+    It waits until you've been away `idle_minutes` AND nothing is left to do (no round running, no
+    article waiting for a score). `max_minutes` is the safety cap for when scoring is stuck (AI budget
+    used up, rate limits), so it never runs all day."""
+    if away_minutes < idle_minutes:
+        return None
+    if away_minutes >= max(idle_minutes, max_minutes):
+        return f"no one has used Radar for {max(idle_minutes, max_minutes):g} minutes (safety cap)"
+    if not busy:
+        return f"no one has used Radar for {idle_minutes:g} minutes and the catch-up is finished"
+    return None
+
+
 def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     from . import config  # noqa: F401  (loads .env first, so settings below can come from it)
@@ -40,21 +54,29 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, stop)  # systemctl stop / restart
 
     idle_minutes = float(os.environ.get("RADAR_IDLE_STOP_MINUTES", "0") or 0)
-    if idle_minutes > 0:   # phone mode: stop after a quiet spell so Radar doesn't run all day
+    max_minutes = float(os.environ.get("RADAR_IDLE_MAX_MINUTES", "30") or 30)
+    if idle_minutes > 0:   # phone mode: stop once you've left AND the catch-up is done, to save battery
         import threading
         import time
-        from . import web
+        from . import pipeline, web
 
         def watch_idle():
             while True:
                 time.sleep(30)
-                if time.monotonic() - web.LAST_USED[0] > idle_minutes * 60:
-                    logging.info("No one has used Radar for %g minutes, stopping to save battery", idle_minutes)
+                away = (time.monotonic() - web.LAST_USED[0]) / 60
+                try:
+                    busy = pipeline.busy()
+                except Exception:
+                    busy = False
+                reason = stop_reason(away, busy, idle_minutes, max_minutes)
+                if reason:
+                    logging.info("Stopping to save battery: %s", reason)
                     os.kill(os.getpid(), signal.SIGTERM)
                     return
 
         threading.Thread(target=watch_idle, name="idle-stop", daemon=True).start()
-        logging.info("Radar will stop itself after %g minutes without use", idle_minutes)
+        logging.info("Radar will stop %g minutes after you leave, once it has finished scoring "
+                     "(and after %g minutes at most)", idle_minutes, max(idle_minutes, max_minutes))
     try:
         server.run()
     except (KeyboardInterrupt, SystemExit):

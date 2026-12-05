@@ -59,13 +59,10 @@ flask --app radar.web run     # terminal 2: open http://127.0.0.1:5000
 ```
 
 ### On your phone itself (no PC, no cloud)
-Radar can run on an Android phone in Termux: tap its icon, it catches up on the news, and it stops by
-itself after 30 minutes without use. Private to the phone, no account or card. Step-by-step:
+Radar can run on an Android phone in Termux: tap its icon, it catches up on the news, and once you've
+left it finishes scoring and stops by itself (about 5 minutes later, 30 at most) to save battery.
+Private to the phone, no account or card. Step-by-step:
 **[docs/phone-only-setup.md](docs/phone-only-setup.md)**.
-
-### Always-on in the cloud, no card (Northflank + Tailscale)
-Gives your phone its own private 24/7 Radar on Northflank's free plan, with no public port: only your
-Tailscale devices can reach it. Step-by-step: **[docs/northflank-setup.md](docs/northflank-setup.md)**.
 
 ### Always-on Linux server (free Google Cloud e2-micro)
 Gives your phone its own 24/7 Radar, so it works even when your computer is off. Step-by-step:

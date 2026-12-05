@@ -34,7 +34,8 @@ set_default() {
   fi
   return 0
 }
-set_default RADAR_IDLE_STOP_MINUTES 30       # stop after 30 minutes without use, to save battery
+set_default RADAR_IDLE_STOP_MINUTES 5 30     # stop 5 minutes after you leave, once scoring is finished
+set_default RADAR_IDLE_MAX_MINUTES 30        # ...and after 30 minutes at most, even if scoring is stuck
 set_default AGENT_COUNT 2 4                  # lighter on a phone (replaces the template's 4)
 set_default RADAR_HOST 127.0.0.1             # only this phone can open it
 chmod 600 .env

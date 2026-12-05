@@ -2188,19 +2188,6 @@ def test_cloud_server_is_local_only_and_scripts_parse(env, monkeypatch):
     assert "RADAR_HOST=127.0.0.1" in install and "chmod 600 .env" in install
 
 
-def test_northflank_image_is_private():
-    import subprocess
-    docker = open("deploy/northflank/Dockerfile").read()
-    start = open("deploy/northflank/start.sh").read()
-    assert "EXPOSE" not in docker.replace("no EXPOSE", "")
-    assert "RADAR_HOST=127.0.0.1" in docker and "RADAR_DB=/data/radar.db" in docker
-    assert "COPY radar ./radar" in docker and ".env" not in docker
-    assert "--tun=userspace-networking" in start and "--statedir=/data/tailscale" in start
-    assert "serve --bg 5000" in start and "funnel" not in start
-    assert start.rstrip().endswith("exec python -m radar.server")
-    subprocess.run(["sh", "-n", "deploy/northflank/start.sh"], check=True)
-
-
 def test_phone_mode_tracks_use_and_scripts_are_local_only(env):
     import subprocess
     import time
@@ -2215,7 +2202,8 @@ def test_phone_mode_tracks_use_and_scripts_are_local_only(env):
     for f in ("install.sh", "radar.sh", "update.sh"):
         subprocess.run(["bash", "-n", f"deploy/termux/{f}"], check=True)
     install = open("deploy/termux/install.sh").read()
-    assert "RADAR_HOST 127.0.0.1" in install and "RADAR_IDLE_STOP_MINUTES 30" in install
+    assert "RADAR_HOST 127.0.0.1" in install and "RADAR_IDLE_STOP_MINUTES 5 30" in install
+    assert "RADAR_IDLE_MAX_MINUTES 30" in install
     assert "AGENT_COUNT 2 4" in install
     assert "chmod 600 .env" in install
     reqs = open("deploy/termux/requirements-phone.txt").read()
@@ -2249,3 +2237,24 @@ def test_phone_mode_hides_password_banner_and_explains_alerts(env, monkeypatch):
     assert "Your devices" not in page
     launcher = open("deploy/termux/radar.sh").read()
     assert "export RADAR_PHONE=1" in launcher and ".shortcuts/icons/Radar.png" in launcher
+
+
+def test_smart_stop_waits_for_you_to_leave_and_for_scoring_to_finish():
+    from radar.server import stop_reason
+    assert stop_reason(2, busy=False, idle_minutes=5, max_minutes=30) is None     # you only just left
+    assert stop_reason(6, busy=True, idle_minutes=5, max_minutes=30) is None      # still scoring: keep going
+    assert "catch-up is finished" in stop_reason(6, busy=False, idle_minutes=5, max_minutes=30)
+    assert "safety cap" in stop_reason(30, busy=True, idle_minutes=5, max_minutes=30)  # stuck: stop anyway
+
+
+def test_busy_while_a_round_runs_or_articles_wait_for_a_score(env, monkeypatch):
+    from radar import db, pipeline
+    with db.tx() as c:                               # start from "everything already scored"
+        c.execute("UPDATE items SET analysed = 1 WHERE analysed = 0")
+    monkeypatch.setattr(pipeline, "_run_cycle", lambda *a, **k: pipeline.busy())
+    assert pipeline.run_cycle() is True              # busy while the round itself is running
+    assert pipeline.busy() is False                  # nothing waiting afterwards
+    db.insert_item({"uid": "smart-stop-1", "kind": "news", "source": "Test", "url": "https://example.com/a",
+                    "title": "Something new", "summary": "", "published": db.now_iso(), "category": "cyber"})
+    assert pipeline.busy() is True                   # an article is waiting for its AI score
+

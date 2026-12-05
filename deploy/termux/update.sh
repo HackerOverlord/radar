@@ -5,4 +5,10 @@ cd "$HOME/radar"
 git config core.fileMode false          # ignore file-permission flags (not real changes)
 git pull --ff-only
 .venv/bin/pip install -q -r deploy/termux/requirements-phone.txt
+# Smart stop: the old fixed 30-minute timer becomes "5 minutes after you leave, once scoring is done"
+if grep -q '^RADAR_IDLE_STOP_MINUTES=30$' .env; then
+  sed -i 's/^RADAR_IDLE_STOP_MINUTES=30$/RADAR_IDLE_STOP_MINUTES=5/' .env
+  echo "Radar now stops 5 minutes after you leave, once it has finished scoring (30 minutes at most)."
+fi
+grep -q '^RADAR_IDLE_MAX_MINUTES=' .env || echo 'RADAR_IDLE_MAX_MINUTES=30' >> .env
 echo "Radar updated ($(git log -1 --format='%h %s')). Start it again from the widget."

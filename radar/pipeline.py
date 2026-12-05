@@ -17,9 +17,31 @@ from . import advisories, agencies, agents, budget, council, db, feeds, health, 
 
 _analysis_lock = threading.Lock()
 ALL_PARTS = ("feeds", "advisories", "kev", "agencies", "agents")
+_running = 0                     # how many rounds are running right now
+_running_lock = threading.Lock()
+
+
+def busy():
+    """True while a round is running or articles are still waiting for their AI score.
+    Phone mode uses this to stop only once the catch-up is finished."""
+    with _running_lock:
+        if _running:
+            return True
+    return bool(db.items_needing(0, limit=1))
 
 
 def run_cycle(parts=ALL_PARTS, include_sources=True, force=False):
+    global _running
+    with _running_lock:
+        _running += 1
+    try:
+        return _run_cycle(parts, include_sources, force)
+    finally:
+        with _running_lock:
+            _running -= 1
+
+
+def _run_cycle(parts=ALL_PARTS, include_sources=True, force=False):
     lines = []
 
     def log(msg):
