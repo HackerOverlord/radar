@@ -58,6 +58,10 @@ python -m radar.worker        # terminal 1: background work (feeds every 2 min, 
 flask --app radar.web run     # terminal 2: open http://127.0.0.1:5000
 ```
 
+### Always-on in the cloud, no card (Northflank + Tailscale)
+Gives your phone its own private 24/7 Radar on Northflank's free plan, with no public port: only your
+Tailscale devices can reach it. Step-by-step: **[docs/northflank-setup.md](docs/northflank-setup.md)**.
+
 ### Always-on Linux server (free Google Cloud e2-micro)
 Gives your phone its own 24/7 Radar, so it works even when your computer is off. Step-by-step:
 **[docs/cloud-setup.md](docs/cloud-setup.md)**. The installer (`deploy/install.sh`) runs Radar as a

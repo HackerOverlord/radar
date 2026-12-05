@@ -2186,3 +2186,16 @@ def test_cloud_server_is_local_only_and_scripts_parse(env, monkeypatch):
     install = open("deploy/install.sh").read()
     assert "tailscale serve --bg 5000" in install and "funnel" not in install
     assert "RADAR_HOST=127.0.0.1" in install and "chmod 600 .env" in install
+
+
+def test_northflank_image_is_private():
+    import subprocess
+    docker = open("deploy/northflank/Dockerfile").read()
+    start = open("deploy/northflank/start.sh").read()
+    assert "EXPOSE" not in docker.replace("no EXPOSE", "")
+    assert "RADAR_HOST=127.0.0.1" in docker and "RADAR_DB=/data/radar.db" in docker
+    assert "COPY radar ./radar" in docker and ".env" not in docker
+    assert "--tun=userspace-networking" in start and "--statedir=/data/tailscale" in start
+    assert "serve --bg 5000" in start and "funnel" not in start
+    assert start.rstrip().endswith("exec python -m radar.server")
+    subprocess.run(["sh", "-n", "deploy/northflank/start.sh"], check=True)
