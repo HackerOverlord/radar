@@ -11,17 +11,35 @@ if [ ! -f "$HOME/.shortcuts/icons/Radar.png" ]; then
   cp radar/static/icon-192.png "$HOME/.shortcuts/icons/Radar.png" 2>/dev/null || true
 fi
 
-if curl -fsS "$URL/healthz" >/dev/null 2>&1; then
+mkdir -p data
+PIDFILE="data/radar.pid"
+
+wait_and_open() {   # wait (up to $1 seconds) until Radar answers, then open it
+  for _ in $(seq 1 "$1"); do
+    if curl -fsS "$URL/healthz" >/dev/null 2>&1; then termux-open-url "$URL"; return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+if curl -fsS "$URL/healthz" >/dev/null 2>&1; then   # already running: just open it
   termux-open-url "$URL"
   exit 0
 fi
+# Tapped again while Radar is still starting up: wait for that copy instead of starting a second one
+if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+  echo "Radar is already starting, opening it in a moment..."
+  wait_and_open 90 && exit 0
+  echo "Radar is taking too long. Last log lines:"; tail -n 20 data/radar.log; exit 1
+fi
 
 termux-wake-lock                    # keep scanning while you use other apps or the screen is off
-trap 'termux-wake-unlock' EXIT
+trap 'termux-wake-unlock; rm -f "$PIDFILE"' EXIT
 echo "Starting Radar..."
 .venv/bin/python -m radar.server >> data/radar.log 2>&1 &
 PID=$!
-for _ in $(seq 1 60); do
+echo "$PID" > "$PIDFILE"
+for _ in $(seq 1 90); do
   curl -fsS "$URL/healthz" >/dev/null 2>&1 && break
   if ! kill -0 "$PID" 2>/dev/null; then
     echo "Radar didn't start. Last log lines:"; tail -n 20 data/radar.log; exit 1

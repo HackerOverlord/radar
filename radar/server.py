@@ -40,9 +40,10 @@ def main(argv=None):
     from .worker import make_scheduler
 
     db.init()
+    # Take the address first: if another copy of Radar already holds it, stop here before doing any work
+    server = create_server(app, host=host, port=port, threads=6, ident="Radar")
     scheduler = make_scheduler(background=True)
     scheduler.start()
-    server = create_server(app, host=host, port=port, threads=6, ident="Radar")
     logging.info("Radar server running on http://%s:%s", host, port)
     if host not in ("127.0.0.1", "localhost", "::1"):
         logging.warning("Listening on %s: other machines can reach Radar directly. Prefer 127.0.0.1 + "
