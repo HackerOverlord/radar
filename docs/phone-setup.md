@@ -8,7 +8,7 @@ devices, so your phone can reach Radar from anywhere (Wi-Fi or mobile data) **wi
 the internet**. Only devices signed in to your Tailscale account can see it.
 
 > **The catch:** the computer running Radar must be on, awake and running Radar. For 24/7 access with
-> your computer off, run Radar on an always-on machine instead (see the main README).
+> your computer off, give your phone its own always-on Radar: see [cloud-setup.md](cloud-setup.md).
 
 ## On the computer running Radar
 

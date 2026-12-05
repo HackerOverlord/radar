@@ -2161,3 +2161,28 @@ def test_phone_top_bar_fits(env):
     css = open("radar/static/style.css").read()
     m = css[css.index("@media (max-width: 560px)"):]
     assert ".brand-name { display: none; }" in m and "overflow-x: auto" in m
+
+
+def test_cloud_server_is_local_only_and_scripts_parse(env, monkeypatch):
+    import subprocess
+    from radar import server
+    calls = {}
+
+    class FakeServer:
+        def run(self): raise KeyboardInterrupt
+        def close(self): calls["closed"] = True
+
+    def fake_create(app, host, port, **kw):
+        calls.update(host=host, port=port)
+        return FakeServer()
+
+    import waitress
+    monkeypatch.setattr(waitress, "create_server", fake_create)
+    monkeypatch.delenv("RADAR_HOST", raising=False)
+    assert server.main([]) == 0
+    assert calls == {"host": "127.0.0.1", "port": 5000, "closed": True}
+    for script in ("deploy/install.sh", "deploy/update.sh"):
+        subprocess.run(["bash", "-n", script], check=True)
+    install = open("deploy/install.sh").read()
+    assert "tailscale serve --bg 5000" in install and "funnel" not in install
+    assert "RADAR_HOST=127.0.0.1" in install and "chmod 600 .env" in install

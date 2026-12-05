@@ -58,6 +58,11 @@ python -m radar.worker        # terminal 1: background work (feeds every 2 min, 
 flask --app radar.web run     # terminal 2: open http://127.0.0.1:5000
 ```
 
+### Always-on Linux server (free Google Cloud e2-micro)
+Gives your phone its own 24/7 Radar, so it works even when your computer is off. Step-by-step:
+**[docs/cloud-setup.md](docs/cloud-setup.md)**. The installer (`deploy/install.sh`) runs Radar as a
+service on `127.0.0.1` behind Tailscale, so it's never exposed to the internet.
+
 ### Docker
 ```bash
 cp .env.example .env          # add your API keys and a strong APP_PASSWORD
