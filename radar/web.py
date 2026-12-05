@@ -133,9 +133,16 @@ def csrf_token():
     return session["csrf"]
 
 
+# When someone last used Radar (any page or API call except static files and health checks). Phone mode
+# (radar/server.py with RADAR_IDLE_STOP_MINUTES) shuts Radar down after a quiet spell to save battery.
+LAST_USED = [time.monotonic()]
+
+
 @app.before_request
 def _start_timer():
     g._t0 = time.perf_counter()
+    if not request.path.startswith(("/static/", "/healthz", "/sw.js", "/manifest")):
+        LAST_USED[0] = time.monotonic()
 
 
 @app.after_request
@@ -547,7 +554,10 @@ def notifications():
 @login_required
 def push_key():
     from . import webpush
-    return jsonify(key=webpush.public_key())
+    try:
+        return jsonify(key=webpush.public_key())
+    except ImportError:   # phone (Termux) install leaves out the push libraries
+        return jsonify(error="Alerts aren't available when Radar runs on the phone itself."), 501
 
 
 @app.post("/desktop/browser-settings")

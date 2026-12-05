@@ -1,0 +1,28 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Starts Radar on the phone (or just opens it if it's already running).
+# It catches up on news, opens in your browser, and stops by itself after 30 minutes without use.
+cd "$HOME/radar"
+URL="http://127.0.0.1:5000"
+
+if curl -fsS "$URL/healthz" >/dev/null 2>&1; then
+  termux-open-url "$URL"
+  exit 0
+fi
+
+termux-wake-lock                    # keep scanning while you use other apps or the screen is off
+trap 'termux-wake-unlock' EXIT
+echo "Starting Radar..."
+.venv/bin/python -m radar.server >> data/radar.log 2>&1 &
+PID=$!
+for _ in $(seq 1 60); do
+  curl -fsS "$URL/healthz" >/dev/null 2>&1 && break
+  if ! kill -0 "$PID" 2>/dev/null; then
+    echo "Radar didn't start. Last log lines:"; tail -n 20 data/radar.log; exit 1
+  fi
+  sleep 1
+done
+termux-open-url "$URL"
+echo "Radar is running. You can switch apps; it keeps catching up in the background."
+echo "It stops by itself after 30 minutes without use. To stop now: press Ctrl+C here, or Exit on the Termux notification."
+wait "$PID"
+echo "Radar stopped."

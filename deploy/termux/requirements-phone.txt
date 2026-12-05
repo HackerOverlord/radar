@@ -1,0 +1,9 @@
+# What Radar needs on a phone (Termux). The desktop-only parts (tray icon, Windows web push) are left out.
+Flask>=3.0,<4
+requests>=2.31
+feedparser>=6.0
+APScheduler>=3.10,<4
+packaging>=23
+python-dotenv>=1.0
+waitress>=3.0
+tzdata

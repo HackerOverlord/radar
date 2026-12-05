@@ -1,0 +1,95 @@
+# Running Radar on your phone itself (no PC, no cloud)
+
+This puts a complete Radar **on your Android phone**. It starts when you tap its icon, catches up on the
+news since last time (like your PC does when you turn it on), and stops by itself after 30 minutes
+without use. No computer, no cloud account, no card.
+
+```
+Phone ── Termux ── Radar on 127.0.0.1 (only this phone can open it)
+```
+
+- **Private:** it listens only on the phone itself. Nothing is reachable from outside; Tailscale isn't
+  needed for this.
+- **Separate:** its own keys, feed, stars and recaps. Nothing syncs with your PC.
+- **Battery:** it uses battery only while it runs. It stops itself after 30 minutes without use.
+- **No alerts while it's closed.** Nothing watches the news when Radar isn't running; you see big stories
+  the next time you open it. (Phone push alerts aren't available in this mode.)
+
+Time: about 20 minutes the first time.
+
+---
+
+## 1. Install Termux and Termux:Widget (from F-Droid, not the Play Store)
+1. On the phone, open **f-droid.org** in Chrome and install the **F-Droid** app (allow "install unknown
+   apps" for Chrome when Android asks).
+2. In F-Droid, install **Termux** and **Termux:Widget**.
+
+> The Play Store version of Termux is old and no longer works properly. Use F-Droid's.
+
+## 2. Let Termux run in the background
+- **Settings → Apps → Termux → Battery → Unrestricted.**
+- Samsung: **Settings → Battery → Background usage limits** → make sure Termux is **not** in "Sleeping
+  apps" or "Deep sleeping apps".
+
+## 3. Download and install Radar
+Open **Termux** and type (press Enter after each line):
+
+```bash
+pkg install -y git
+git clone https://github.com/HackerOverlord/radar.git ~/radar
+bash ~/radar/deploy/termux/install.sh
+```
+
+It takes a few minutes. Answer **y** if it asks anything during the package update.
+
+## 4. Add your keys
+```bash
+nano ~/radar/.env
+```
+Fill in `NVIDIA_API_KEY=` (needed), and `GEMINI_API_KEY=` / `GROQ_API_KEY=` (recommended). Use
+**separate keys from your PC** (see "Separate keys" below). Save with **Ctrl+O**, **Enter**, **Ctrl+X**
+(on the Termux keyboard bar, **CTRL** is a button).
+
+You don't need `APP_PASSWORD`: Radar only works on the phone itself.
+
+## 5. Put Radar on your home screen
+1. Long-press an empty spot on your home screen → **Widgets** → **Termux:Widget** → drag it onto the
+   screen.
+2. The widget lists **Radar**. Tap it.
+
+Radar starts, opens in Chrome at `http://127.0.0.1:5000`, and catches up. From now on, tapping **Radar**
+on the widget is all you do.
+
+---
+
+## Day to day
+- **Open:** tap **Radar** on the widget. If it's already running, it just opens.
+- **Switch apps freely:** it keeps catching up in the background (you'll see a Termux notification).
+- **Stop:** it stops by itself 30 minutes after you last used it. To stop at once, tap **Exit** on the
+  Termux notification.
+
+Change the 30 minutes with `RADAR_IDLE_STOP_MINUTES=` in `~/radar/.env`.
+
+## Separate keys
+Providers count free limits per account / project / organization, not per key:
+- **Gemini:** create the key in a **new project** in Google AI Studio. It gets its own limits.
+- **Groq:** limits are per organization; use a separate organization if Groq allows it, or leave it out.
+- **NVIDIA:** limits are per account and shared. Add `NVIDIA_DAILY_TOKENS=15000000` and
+  `NVIDIA_DAILY_CALLS=3000` to the phone's `.env` so it uses at most half.
+
+## Updating
+When you push a new version to GitHub, open Termux and run:
+```bash
+bash ~/radar/deploy/termux/update.sh
+```
+
+## Troubleshooting
+| What you see | What to do |
+|---|---|
+| "Radar didn't start" | It prints the last log lines; or run `tail -n 50 ~/radar/data/radar.log` |
+| Chrome says the page can't be reached | Radar stopped (30 minutes idle, or Android closed it). Tap the widget again |
+| It stops while you're switching apps | Re-check step 2 (Unrestricted battery, not a sleeping app) |
+| `pkg` errors about mirrors | Run `termux-change-repo`, pick any mirror, then rerun the installer |
+
+## Removing it
+Uninstall Termux (this deletes Radar, its data and its keys from the phone), then remove the widget.

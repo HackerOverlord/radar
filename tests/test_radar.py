@@ -2199,3 +2199,37 @@ def test_northflank_image_is_private():
     assert "serve --bg 5000" in start and "funnel" not in start
     assert start.rstrip().endswith("exec python -m radar.server")
     subprocess.run(["sh", "-n", "deploy/northflank/start.sh"], check=True)
+
+
+def test_phone_mode_tracks_use_and_scripts_are_local_only(env):
+    import subprocess
+    import time
+    from radar import web
+    web.LAST_USED[0] = 0
+    web.app.test_client().get("/static/style.css")
+    assert web.LAST_USED[0] == 0            # static files don't count as use
+    web.app.test_client().get("/healthz")
+    assert web.LAST_USED[0] == 0            # nor do health checks (the launcher uses them)
+    web.app.test_client().get("/")
+    assert time.monotonic() - web.LAST_USED[0] < 5
+    for f in ("install.sh", "radar.sh", "update.sh"):
+        subprocess.run(["bash", "-n", f"deploy/termux/{f}"], check=True)
+    install = open("deploy/termux/install.sh").read()
+    assert "RADAR_HOST 127.0.0.1" in install and "RADAR_IDLE_STOP_MINUTES 30" in install
+    assert "AGENT_COUNT 2 4" in install
+    assert "chmod 600 .env" in install
+    reqs = open("deploy/termux/requirements-phone.txt").read()
+    assert "pystray" not in reqs and "pillow" not in reqs.lower()
+
+
+def test_push_key_explains_when_push_libraries_are_missing(env, monkeypatch):
+    from radar import web, webpush
+
+    def missing():
+        raise ImportError("no cryptography")
+    monkeypatch.setattr(webpush, "public_key", missing)
+    c = web.app.test_client()
+    with c.session_transaction() as s:
+        s["auth"] = True
+    r = c.get("/push/key")
+    assert r.status_code == 501 and "phone" in r.get_json()["error"]

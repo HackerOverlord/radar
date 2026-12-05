@@ -15,6 +15,7 @@ import sys
 
 def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    from . import config  # noqa: F401  (loads .env first, so settings below can come from it)
     host = os.environ.get("RADAR_HOST", "127.0.0.1")
     port = int(os.environ.get("RADAR_PORT", "5000"))
 
@@ -37,6 +38,23 @@ def main(argv=None):
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, stop)  # systemctl stop / restart
+
+    idle_minutes = float(os.environ.get("RADAR_IDLE_STOP_MINUTES", "0") or 0)
+    if idle_minutes > 0:   # phone mode: stop after a quiet spell so Radar doesn't run all day
+        import threading
+        import time
+        from . import web
+
+        def watch_idle():
+            while True:
+                time.sleep(30)
+                if time.monotonic() - web.LAST_USED[0] > idle_minutes * 60:
+                    logging.info("No one has used Radar for %g minutes, stopping to save battery", idle_minutes)
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    return
+
+        threading.Thread(target=watch_idle, name="idle-stop", daemon=True).start()
+        logging.info("Radar will stop itself after %g minutes without use", idle_minutes)
     try:
         server.run()
     except (KeyboardInterrupt, SystemExit):
