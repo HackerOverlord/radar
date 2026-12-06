@@ -2345,8 +2345,33 @@ def test_duckduckgo_without_ddgs(env, monkeypatch):
     soc = search.social("ai leak")
     assert [s["url"] for s in soc] == ["https://x.com/researcher/status/123"]
     assert soc[0]["source"].endswith("post") and "site:" in calls[1][1]["data"]["q"]
-    # captcha page: back off instead of hammering
+    # DuckDuckGo shows a captcha (HTTP 202): it's rested for an hour and Yahoo answers instead
     R.status_code = 202
+    yahoo = ('<div class="compTitle"><h3 class="title"><a class="d-ib" aria-label="Leaked jailbreak thread" '
+             'href="https://r.search.yahoo.com/_ylt=abc/RV=2/RE=1/RO=10/RU=https%3a%2f%2fbsky.app%2fprofile%2fa%2fpost%2f1/RK=2/RS=x-">'
+             '<span>bsky.app</span>Leaked jailbreak thread</a></h3></div>'
+             '<div class="compText aAbs"><p>A researcher <b>posted</b> the prompt</p></div>'
+             '<a href="https://r.search.yahoo.com/_ylt=q/RU=https%3a%2f%2fsearch.yahoo.com%2fmore/RK=0/RS=y-">More</a>')
+    got_urls = []
+
+    class Y:
+        status_code = 200
+        text = yahoo
+        content = b""
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(search.requests, "get", lambda url, **k: got_urls.append(url) or Y())
+    soc = search.social("jailbreak")
+    assert [s["url"] for s in soc] == ["https://bsky.app/profile/a/post/1"]
+    assert soc[0]["title"] == "Leaked jailbreak thread" and "posted the prompt" in soc[0]["snippet"]
+    assert got_urls == ["https://search.yahoo.com/search"]
+    import time as _t
+    assert search._cooldown_until.get("ddg_html", 0) > _t.time() + 50 * 60   # DuckDuckGo rested
+    # every engine refusing is reported as a failure (so it shows on the Health page)
+    Y.status_code = 403
+    monkeypatch.setattr(search, "_cooldown_until", {})
     import pytest as _p
-    with _p.raises(RuntimeError):
+    with _p.raises(RuntimeError, match="every search engine refused"):
         search.duckduckgo("x")
+    search._cooldown_until.clear()

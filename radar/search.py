@@ -2,7 +2,7 @@
 
   google_news   Google News search (RSS)
   bing_news     Bing News search (RSS)
-  duckduckgo    DuckDuckGo news (uses the `ddgs` package when installed, DuckDuckGo's plain HTML page otherwise)
+  duckduckgo    DuckDuckGo news (the `ddgs` package; on phones without it: DuckDuckGo/Yahoo/Bing web pages)
   hackernews    Hacker News stories (Algolia API)
   reddit        r/netsec, r/cybersecurity, r/LocalLLaMA ... (may be blocked without login)
   mastodon      infosec.exchange hashtag timelines (where many researchers post instead of X)
@@ -16,7 +16,7 @@ import html
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs, quote_plus, urlparse
+from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 
 import feedparser
 import requests
@@ -141,7 +141,7 @@ def _ddg_html(tool, query, max_results=20):
                       headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
                                              "(KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"})
     if r.status_code in (202, 403, 429) or "anomaly" in r.text[:5000].lower():
-        _note_rate_limit(tool)  # DuckDuckGo asked for a captcha: leave it alone for 10 minutes
+        _note_rate_limit(tool, 60)  # DuckDuckGo asked for a captcha: it's about how the request looks, so wait longer
         raise RuntimeError(f"{tool}: DuckDuckGo is rate-limiting (HTTP {r.status_code})")
     r.raise_for_status()
     out = []
@@ -166,6 +166,78 @@ def _ddg_html(tool, query, max_results=20):
     return out
 
 
+BROWSER_UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/131.0 Mobile Safari/537.36", "Accept-Language": "en-CA,en;q=0.9"}
+_YAHOO_A_RE = re.compile(r'<a\b[^>]*href="(https?://r\.search\.yahoo\.com/[^"]+)"[^>]*>(.*?)</a>', re.S)
+_ARIA_RE = re.compile(r'aria-label="([^"]+)"')
+_YAHOO_SNIP_RE = re.compile(r'class="[^"]*\bcompText\b[^"]*"[^>]*>(.*?)</div>', re.S)
+
+
+def _yahoo(tool, query, max_results=20):
+    """Yahoo web search (results come from Bing), past day. Plain page, no key."""
+    _polite(tool, 3.0)
+    r = requests.get("https://search.yahoo.com/search", params={"p": query, "btf": "d"},
+                     headers=BROWSER_UA, timeout=20)
+    if r.status_code in (403, 429, 999):
+        _note_rate_limit(tool, 60)
+        raise RuntimeError(f"Yahoo is blocking (HTTP {r.status_code})")
+    r.raise_for_status()
+    links = list(_YAHOO_A_RE.finditer(r.text))
+    out, seen = [], set()
+    for i, m in enumerate(links):
+        ru = re.search(r"/RU=([^/]+)/R[KS]=", m.group(1))
+        if not ru:
+            continue
+        href = unquote(ru.group(1))
+        if not href.startswith("http") or "yahoo.com" in urlparse(href).netloc or href in seen:
+            continue
+        seen.add(href)
+        tag = m.group(0)[:m.group(0).find(">") + 1]
+        aria = _ARIA_RE.search(tag)
+        title = _text(aria.group(1) if aria else m.group(2))
+        rest = r.text[m.end():links[i + 1].start() if i + 1 < len(links) else m.end() + 4000]
+        snip = _YAHOO_SNIP_RE.search(rest)
+        out.append({"title": title, "href": href, "body": _text(snip.group(1)) if snip else ""})
+        if len(out) >= max_results:
+            break
+    return out
+
+
+def _bing_web(tool, query, max_results=20):
+    """Bing web search as RSS, past day."""
+    _polite(tool, 3.0)
+    r = requests.get("https://www.bing.com/search",
+                     params={"q": query, "format": "rss", "filters": 'ex1:"ez1"', "setmkt": "en-CA"},
+                     headers=BROWSER_UA, timeout=20)
+    if r.status_code in (403, 429):
+        _note_rate_limit(tool, 60)
+        raise RuntimeError(f"Bing is blocking (HTTP {r.status_code})")
+    r.raise_for_status()
+    return [{"title": _text(e.get("title")), "href": e.get("link", ""), "body": _text(e.get("summary")),
+             "date": _iso(e.get("published_parsed")) if e.get("published_parsed") else None}
+            for e in feedparser.parse(r.content).entries[:max_results] if e.get("link")]
+
+
+def _web_search(tool, query, max_results=20):
+    """Without `ddgs` (phones): DuckDuckGo's plain page first, then Yahoo, then Bing. Each engine that
+    blocks is rested for an hour and the next one answers, so the search itself keeps working."""
+    errors = []
+    for engine, fn in (("ddg_html", _ddg_html), ("yahoo", _yahoo), ("bing_web", _bing_web)):
+        try:
+            got = fn(engine, query, max_results)
+        except CoolingDown:
+            continue
+        except Exception as exc:
+            errors.append(f"{engine}: {str(exc)[:60]}")
+            continue
+        if got:
+            return got
+        errors.append(f"{engine}: no results")
+    if any("no results" not in e for e in errors):
+        raise RuntimeError(f"{tool}: every search engine refused ({'; '.join(errors)})")
+    return []
+
+
 def _have_ddgs():
     try:
         import ddgs  # noqa: F401
@@ -177,8 +249,8 @@ def _have_ddgs():
 def duckduckgo(q):
     if not _have_ddgs():
         return [{"title": r["title"], "url": r["href"], "source": urlparse(r["href"]).netloc.removeprefix("www."),
-                 "published": None, "snippet": r["body"][:400], "tool": "duckduckgo"}
-                for r in _ddg_html("duckduckgo", q, 15)]
+                 "published": r.get("date"), "snippet": r["body"][:400], "tool": "duckduckgo"}
+                for r in _web_search("duckduckgo", q, 15)]
     from ddgs import DDGS
     _polite("duckduckgo", 2.0)
     out = []
@@ -256,7 +328,7 @@ def social(q):
         _polite("social", 3.0)
         results = _ddg_call(lambda: DDGS(timeout=15).text(query, region="ca-en", timelimit="d", max_results=20))
     else:
-        results = _ddg_html("social", query, 20)
+        results = _web_search("social", query, 20)
     out = []
     for r in results:
         url = r.get("href") or ""
