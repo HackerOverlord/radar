@@ -367,7 +367,8 @@ def youtube(q):
     r = requests.get(f"{YT_API}/search", timeout=20, params={
         "part": "snippet", "q": q, "type": "video", "order": "date", "publishedAfter": since,
         "maxResults": 15, "relevanceLanguage": "en", "safeSearch": "moderate", "key": _yt_key()})
-    r.raise_for_status()
+    if not r.ok:
+        _youtube_error(r)
     items = r.json().get("items", [])
     subs = _channel_subscribers({(it.get("snippet") or {}).get("channelId") for it in items} - {None})
     from . import accounts
@@ -386,6 +387,28 @@ def youtube(q):
         out.append({"title": _text(sn.get("title")), "url": url, "source": source, "published": sn.get("publishedAt"),
                     "snippet": _text(sn.get("description"))[:400], "tool": "youtube", "subscribers": n})
     return out
+
+
+def _youtube_error(r):
+    """Turn a failed YouTube call into a short, key-free message, and stop asking while Google says no.
+    (requests' own error text includes the full address, and the address includes your API key.)"""
+    from . import budget
+    try:
+        err = (r.json() or {}).get("error") or {}
+        reason = ((err.get("errors") or [{}])[0].get("reason") or err.get("status") or "")
+        message = str(err.get("message") or "")
+    except ValueError:
+        reason, message = "", ""
+    message = re.sub(r"<[^>]+>", "", message)[:120]
+    if reason in ("quotaExceeded", "dailyLimitExceeded"):
+        # Google says today's 10,000 units are gone: stop until Radar's day rolls over
+        budget._set(f"yt:{budget.today()}:units", config.YOUTUBE_DAILY_UNITS)
+        raise RuntimeError(f"YouTube daily quota used up (Google: {reason}); trying again tomorrow")
+    if r.status_code == 429 or reason in ("rateLimitExceeded", "userRateLimitExceeded", "RESOURCE_EXHAUSTED"):
+        _note_rate_limit("youtube", 30)   # too many too fast: rest for 30 minutes instead of failing every query
+        raise RuntimeError(f"YouTube says too many requests (HTTP {r.status_code}{', ' + reason if reason else ''}); "
+                           f"resting 30 min. {message}".strip())
+    raise RuntimeError(f"YouTube HTTP {r.status_code}{': ' + reason if reason else ''} {message}".strip())
 
 
 def _channel_subscribers(channel_ids):
@@ -435,6 +458,14 @@ SEARCH_TOOLS = {"google_news": google_news, "bing_news": bing_news, "duckduckgo"
                 "hackernews": hackernews, "reddit": reddit, "youtube": youtube, "social": social}
 
 
+_KEY_RE = re.compile(r"((?:api_?)?key|token|access_token)=[^&\s]+", re.I)
+
+
+def _redact(text):
+    """Never let an API key from a failed address reach the log or the Health page."""
+    return _KEY_RE.sub(r"\1=[hidden]", text)
+
+
 def run_query(q, tools, log):
     results = []
     for name in tools:
@@ -451,8 +482,9 @@ def run_query(q, tools, log):
         except CoolingDown:
             continue  # rate-limited recently: skip quietly, other tools carry on
         except Exception as exc:
-            log(f"  tool {name} failed for {q!r}: {exc.__class__.__name__}: {str(exc)[:80]}")
-            health.source_fail(f"tool:{name}", f"{exc.__class__.__name__}: {str(exc)[:150]}")
+            msg = _redact(str(exc))
+            log(f"  tool {name} failed for {q!r}: {exc.__class__.__name__}: {msg[:80]}")
+            health.source_fail(f"tool:{name}", f"{exc.__class__.__name__}: {msg[:150]}")
     return results
 
 

@@ -2375,3 +2375,43 @@ def test_duckduckgo_without_ddgs(env, monkeypatch):
     with _p.raises(RuntimeError, match="every search engine refused"):
         search.duckduckgo("x")
     search._cooldown_until.clear()
+
+
+def test_youtube_errors_rest_and_never_show_the_key(env, monkeypatch):
+    from radar import budget, config, health, search
+    monkeypatch.setenv("YOUTUBE_API_KEY", "AIzaSECRETSECRET")
+    import time as _t
+
+    def polite(tool, gap=1.0):   # the real check (the test fixture turns _polite off)
+        if search._cooldown_until.get(tool, 0) > _t.time():
+            raise search.CoolingDown(tool)
+    monkeypatch.setattr(search, "_polite", polite)
+    monkeypatch.setattr(search, "_cooldown_until", {})
+
+    class R:
+        ok = False
+        status_code = 429
+        def json(self):
+            return {"error": {"message": "Too many", "errors": [{"reason": "rateLimitExceeded"}]}}
+
+    monkeypatch.setattr(search.requests, "get", lambda *a, **k: R())
+    logs = []
+    assert search.run_query("ai", ["youtube"], logs.append) == []
+    assert "too many requests" in logs[0] and "SECRET" not in logs[0]
+    row = db_row = __import__("radar.db", fromlist=["db"]).connect().execute(
+        "SELECT last_error FROM source_status WHERE name='tool:youtube'").fetchone()
+    assert "SECRET" not in row[0]
+    # resting: the next query doesn't call YouTube or log another failure
+    logs.clear()
+    search.run_query("ai", ["youtube"], logs.append)
+    assert logs == []
+    # quota gone: Radar stops for the day
+    monkeypatch.setattr(search, "_cooldown_until", {})
+    R.status_code = 403
+    R.json = lambda self: {"error": {"errors": [{"reason": "quotaExceeded"}]}}
+    search.run_query("ai", ["youtube"], logs.append)
+    assert search.youtube_quota_left() <= 0 and "quota used up" in logs[0]
+    # any other error text with a key in it is hidden too
+    health.source_fail("tool:x", "boom for url: https://x/y?q=1&key=AIzaSECRET&z=2")
+    assert "SECRET" not in __import__("radar.db", fromlist=["db"]).connect().execute(
+        "SELECT last_error FROM source_status WHERE name='tool:x'").fetchone()[0]

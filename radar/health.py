@@ -68,7 +68,7 @@ def source_fail(name, error):
             c.execute("INSERT INTO source_status (name, last_fail, last_error, fails_in_row) VALUES (?, ?, ?, 1) "
                       "ON CONFLICT(name) DO UPDATE SET last_fail = excluded.last_fail, "
                       "last_error = excluded.last_error, fails_in_row = fails_in_row + 1",
-                      (name, db.now_iso(), str(error)[:200]))
+                      (name, db.now_iso(), re.sub(r"((?:api_?)?key|token)=[^&\s]+", r"\1=[hidden]", str(error), flags=re.I)[:200]))
         count(f"fail:{name}")
     except Exception:
         pass
