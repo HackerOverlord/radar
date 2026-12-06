@@ -2415,3 +2415,28 @@ def test_youtube_errors_rest_and_never_show_the_key(env, monkeypatch):
     health.source_fail("tool:x", "boom for url: https://x/y?q=1&key=AIzaSECRET&z=2")
     assert "SECRET" not in __import__("radar.db", fromlist=["db"]).connect().execute(
         "SELECT last_error FROM source_status WHERE name='tool:x'").fetchone()[0]
+
+
+def test_one_sweep_at_a_time(env, monkeypatch):
+    import threading
+    from radar import agents, web
+    started, release = threading.Event(), threading.Event()
+
+    def slow(log, force=False):
+        started.set(); release.wait(5); return 3
+    monkeypatch.setattr(agents, "_run", slow)
+    out = []
+    t = threading.Thread(target=lambda: out.append(agents.run(lambda *_: None)))
+    t.start(); started.wait(5)
+    assert agents.sweeping()
+    logs = []
+    assert agents.run(logs.append, force=True) == 0 and "already running" in logs[0]
+    c = web.app.test_client(); c.post("/login", data={"password": "hunter2-but-longer"})
+    with c.session_transaction() as s:
+        tok = s.get("csrf") or "x"; s["csrf"] = tok
+    page = c.get("/").data
+    assert b"sweeping now" in page
+    r = c.post("/refresh", data={"what": "agents", "csrf": tok}, follow_redirects=True)
+    assert b"already running" in r.data
+    release.set(); t.join(5)
+    assert out == [3] and not agents.sweeping()

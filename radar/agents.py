@@ -17,6 +17,7 @@ still searches and uses keyword rules instead of AI judgement.
 import difflib
 import json
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
@@ -522,7 +523,27 @@ def file_stories(checked, log):
     return filed
 
 
+_sweep_lock = threading.Lock()
+
+
+def sweeping():
+    """True while a team sweep is running."""
+    return _sweep_lock.locked()
+
+
 def run(log, force=False):
+    """One sweep at a time: a second one (Sweep now while the scheduled one runs) would only make both
+    slower, search the same things twice and spend the AI budget twice."""
+    if not _sweep_lock.acquire(blocking=False):
+        log("agents    a sweep is already running: its stories will appear when it finishes")
+        return 0
+    try:
+        return _run(log, force)
+    finally:
+        _sweep_lock.release()
+
+
+def _run(log, force=False):
     """One team sweep. Returns number of new stories filed.
     force=True (the Sweep-now button) runs even when paced out; AI calls stay budgeted, and the
     team falls back to keyword rules if the AI budget is used up."""

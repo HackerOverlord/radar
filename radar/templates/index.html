@@ -36,6 +36,7 @@
 <section class="scout">
   <div>
     <b>🤖 Agent team</b> · {{ team.count }} scouts searching the web
+    {% if team.running %} · <b>sweeping now…</b>{% endif %}
     {% if team.last %} · last sweep {{ team.last.at|ago }}, filed {{ team.last.filed }}{% endif %}
     {% set tb = team.budgets|selectattr('unlimited', 'equalto', false)|list %}
     {% if tb %} · AI budget {{ (tb|sum(attribute='pct') / tb|length)|round|int }}% used, resets in {{ team.resets_in_h }}h{% else %} · no AI limits{% endif %}

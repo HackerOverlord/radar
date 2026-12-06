@@ -310,7 +310,7 @@ def team_status():
               "cap": config.YOUTUBE_DAILY_UNITS // search.YT_SEARCH_COST, "channels": len(config.YOUTUBE_CHANNELS)}
     from . import accounts
     trusted = sorted(accounts.label(a) for a in accounts.trusted_set())
-    return {"last": agents.last_sweep(), "count": config.AGENT_COUNT, "worker_seen": last_any, "youtube": yt,
+    return {"last": agents.last_sweep(), "running": agents.sweeping(), "count": config.AGENT_COUNT, "worker_seen": last_any, "youtube": yt,
             "trusted": trusted,
             "budgets": [b for b in budget.status(specs) if llm.is_configured(b["spec"])],
             "resets_in_h": round(budget.seconds_to_midnight() / 3600, 1), "tz": config.TIMEZONE}
@@ -412,6 +412,12 @@ def star(item_id):
 @login_required
 def refresh():
     team = request.form.get("what") == "agents"
+    if team:
+        from . import agents
+        if agents.sweeping():
+            flash("A sweep is already running. Its stories appear in the feed as soon as it finishes.")
+            nxt = request.form.get("next") or ""
+            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("index"))
     parts = ("agents",) if team else ("feeds", "advisories", "kev", "agencies")
     threading.Thread(target=run_cycle, args=(parts,), kwargs={"force": team}, daemon=True).start()
     flash("Agent team dispatched — results in a few minutes." if team
