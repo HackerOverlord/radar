@@ -4,6 +4,7 @@
     gunicorn -w 2 -b 0.0.0.0:8000 radar.web:app  # production
 """
 import hmac
+import json
 import os
 import secrets
 import threading
@@ -758,7 +759,17 @@ def healthz():
 # PWA files must be served from the root so the service worker controls every page
 @app.get("/manifest.webmanifest")
 def manifest():
-    return send_from_directory(STATIC, "manifest.webmanifest", mimetype="application/manifest+json")
+    """The app name your phone shows when you install Radar. Opened through Tailscale (your PC's Radar
+    from another device) it's "Radar PC", so it can sit next to the phone's own Radar without confusion."""
+    with open(os.path.join(STATIC, "manifest.webmanifest"), encoding="utf-8") as f:
+        data = json.load(f)
+    host = (request.headers.get("X-Forwarded-Host") or request.host or "").split(":")[0].lower()
+    via_tailscale = host.endswith(".ts.net") or bool(request.headers.get("Tailscale-User-Login"))
+    if via_tailscale and os.environ.get("RADAR_PHONE") != "1":
+        data["name"], data["short_name"] = "Radar PC — AI & Cyber News", "Radar PC"
+    resp = jsonify(data)
+    resp.mimetype = "application/manifest+json"
+    return resp
 
 
 @app.get("/sw.js")

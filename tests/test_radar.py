@@ -2475,3 +2475,12 @@ def test_alerted_story_is_on_top_of_the_feed(env, monkeypatch):
     feed = [i["uid"] for i in db.list_items(limit=50)]
     assert feed[0] in ("th-new", "offtopic") and set(feed[:2]) == {"th-new", "offtopic"}
     assert "th-old" not in feed                            # the story shows once, with the new article as its card
+
+
+def test_manifest_names_the_pc_app_over_tailscale(env):
+    from radar import web
+    c = web.app.test_client()
+    assert c.get("/manifest.webmanifest").get_json()["short_name"] == "Radar"
+    r = c.get("/manifest.webmanifest", headers={"Host": "my-pc.tail1234.ts.net"})
+    assert r.get_json()["short_name"] == "Radar PC" and r.mimetype == "application/manifest+json"
+    assert c.get("/manifest.webmanifest", headers={"X-Forwarded-Host": "my-pc.tail1234.ts.net"}).get_json()["short_name"] == "Radar PC"
