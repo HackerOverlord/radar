@@ -42,18 +42,26 @@ def alert_new_critical(log, public_url=""):
         if stories.is_followup(it):  # old event, new article: no new alert
             db.update_item(it["id"], alerted=1)
             continue
+        sent = 0
         for d in devices:
             if per_device[d["id"]] < 5 and webpush.wants(d, it):  # at most 5 per device per check
                 if webpush.send_one(d, webpush.payload_for(it)):
                     pushed += 1
+                    sent += 1
                     per_device[d["id"]] += 1
         if phone and phone_sent < 5 and phonealert.wants(it):   # at most 5 per check, like the devices
-            phone_sent += int(phonealert.send_item(it))
+            ok = int(phonealert.send_item(it))
+            phone_sent += ok
+            sent += ok
         if config.NTFY_TOPIC and (it.get("severity") or 0) >= config.ALERT_MIN_SEVERITY:
             link = f"{public_url.rstrip('/')}/item/{it['id']}" if public_url else it.get("url")
-            ntfy_sent += int(send(f"[{it['severity']}/10] {it['title'][:180]}",
-                                  it.get("summary") or (it.get("content") or "")[:400], url=link,
-                                  tags="rotating_light" if (it["severity"] or 0) >= 9 else "warning"))
+            ok = int(send(f"[{it['severity']}/10] {it['title'][:180]}",
+                          it.get("summary") or (it.get("content") or "")[:400], url=link,
+                          tags="rotating_light" if (it["severity"] or 0) >= 9 else "warning"))
+            ntfy_sent += ok
+            sent += ok
+        if sent:
+            db.surface(it["id"])   # what you were alerted about is at the top of the feed, as its own card
         db.update_item(it["id"], alerted=1)
     # everything below every threshold is handled too
     with db.tx() as c:

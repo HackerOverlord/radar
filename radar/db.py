@@ -272,6 +272,14 @@ CATEGORY_GROUPS = {
 }
 
 
+def surface(item_id):
+    """Put a story on top of the feed with this article as its card. Used when you're alerted about an
+    article: whatever you were notified about must be the first thing you see when you open Radar,
+    even if it joined an older story that would otherwise keep its old card and place."""
+    with tx() as c:
+        c.execute("UPDATE items SET feed_at = ?, bump_check = 0 WHERE id = ?", (now_iso(), item_id))
+
+
 def list_items(view="all", q=None, min_severity=0, starred=False, limit=60, offset=0):
     # One card per story thread. The card is the article that last put the story on top (its first
     # report, its first confirmed report, or a major update), so a story doesn't jump back up every
@@ -281,9 +289,10 @@ def list_items(view="all", q=None, min_severity=0, starred=False, limit=60, offs
     sql = ["""WITH reps AS (
                 SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY cluster_id
                                     ORDER BY feed_at IS NULL, feed_at DESC, id DESC) AS rn
-                                FROM items WHERE cluster_id IS NOT NULL AND (relevance IS NULL OR relevance >= 3))
+                                FROM items WHERE cluster_id IS NOT NULL AND (relevance IS NULL OR relevance >= 3
+                                                                              OR COALESCE(severity, 0) >= 8))
                 WHERE rn = 1)
-              SELECT items.* FROM items WHERE (relevance IS NULL OR relevance >= 3)
+              SELECT items.* FROM items WHERE (relevance IS NULL OR relevance >= 3 OR COALESCE(severity, 0) >= 8)
               AND (cluster_id IS NULL OR id IN (SELECT id FROM reps))"""]
     args = []
     if view == "advisories":

@@ -2440,3 +2440,38 @@ def test_one_sweep_at_a_time(env, monkeypatch):
     assert b"already running" in r.data
     release.set(); t.join(5)
     assert out == [3] and not agents.sweeping()
+
+
+def test_alerted_story_is_on_top_of_the_feed(env, monkeypatch):
+    """You were alerted about an article that joined an older story (or was rated off-topic):
+    opening Radar must show it at the top, as its own card."""
+    from datetime import datetime, timedelta, timezone
+    from radar import db, notify, phonealert
+    monkeypatch.setenv("RADAR_PHONE", "1")
+    monkeypatch.setattr(phonealert, "_disabled_reason", None)
+    monkeypatch.setattr(phonealert, "send_item", lambda it: True)
+    now = datetime.now(timezone.utc)
+    with db.tx() as c:
+        c.execute("UPDATE items SET alerted = 1")
+    old = (now - timedelta(hours=5)).isoformat()
+    db.insert_item({"uid": "th-old", "kind": "news", "source": "A", "url": "https://a.example/1",
+                    "title": "Vendor investigates odd login activity", "published": old})
+    db.insert_item({"uid": "th-new", "kind": "news", "source": "B", "url": "https://b.example/2",
+                    "title": "[unconfirmed] Vendor breached, customer data stolen", "published": now.isoformat()})
+    db.insert_item({"uid": "offtopic", "kind": "news", "source": "C", "url": "https://c.example/3",
+                    "title": "Huge outage", "published": now.isoformat()})
+    for i in range(3):   # newer stories that would push the old thread down
+        db.insert_item({"uid": f"filler{i}", "kind": "news", "source": "D", "url": f"https://d.example/{i}",
+                        "title": f"Filler story {i}", "published": (now - timedelta(hours=1)).isoformat()})
+    with db.tx() as c:
+        c.execute("UPDATE items SET cluster_id = 77, feed_at = published, first_reported = ? WHERE uid = 'th-old'", (old,))
+        c.execute("UPDATE items SET cluster_id = 77, feed_at = NULL, first_reported = ?, analysed = 2, severity = 9, "
+                  "relevance = 8 WHERE uid = 'th-new'", (old,))
+        c.execute("UPDATE items SET analysed = 2, severity = 9, relevance = 2 WHERE uid = 'offtopic'")
+        c.execute("UPDATE items SET alerted = 1, relevance = 6 WHERE uid LIKE 'filler%' OR uid = 'th-old'")
+    feed = [i["uid"] for i in db.list_items(limit=50)]
+    assert "th-new" not in feed                           # before: hidden behind the old card
+    notify.alert_new_critical(lambda m: None)
+    feed = [i["uid"] for i in db.list_items(limit=50)]
+    assert feed[0] in ("th-new", "offtopic") and set(feed[:2]) == {"th-new", "offtopic"}
+    assert "th-old" not in feed                            # the story shows once, with the new article as its card
