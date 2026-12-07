@@ -168,6 +168,11 @@ def init():
             if col not in have:
                 c.execute(f"ALTER TABLE items ADD COLUMN {col} {decl}")
         c.execute("CREATE INDEX IF NOT EXISTS idx_items_cluster ON items(cluster_id)")
+        # Stories a source dated in the future would sit above everything (and stop the live feed): use now
+        soon = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+        now = now_iso()
+        for col in ("published", "first_reported", "feed_at"):
+            c.execute(f"UPDATE items SET {col} = ? WHERE {col} > ?", (now, soon))
         from .webpush import SCHEMA as PUSH_SCHEMA
         c.executescript(PUSH_SCHEMA)
         hcols = {r[1] for r in c.execute("PRAGMA table_info(history)").fetchall()}
@@ -196,6 +201,9 @@ def insert_item(item):
     # Articles older than the retention window are deleted by prune() every hour, so storing them would
     # just re-add (and re-score) the same old posts from long feeds every few minutes.
     pub = item.get("published")
+    if pub and pub > (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat():
+        item = {**item, "published": now_iso()}   # a source dated it in the future: it would sit on top for hours
+        pub = item["published"]
     if pub and not item.get("starred"):
         cutoff = (datetime.now(timezone.utc) - timedelta(days=config.RETENTION_DAYS)).isoformat()
         if pub < cutoff:

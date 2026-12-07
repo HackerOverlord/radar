@@ -77,6 +77,11 @@ on the widget is all you do.
 
 Change these in `~/radar/.env`: `RADAR_IDLE_STOP_MINUTES=` (the 5) and `RADAR_IDLE_MAX_MINUTES=` (the 30).
 
+When it stops by itself, Termux closes too (like tapping Exit), so no notification is left behind. That
+also closes any other Termux windows you have open; set `RADAR_CLOSE_TERMUX=0` in `~/radar/.env` to keep
+Termux open instead. A Radar window left open in Chrome says "Radar has stopped" and reloads by itself
+when you start Radar again from the widget.
+
 ## Alerts
 While Radar runs, stories rated **8+** that were first reported in the last **6 hours** appear as
 notifications (tap one to open the story). Open **🔔** in Radar and press **Send a test alert** to check.

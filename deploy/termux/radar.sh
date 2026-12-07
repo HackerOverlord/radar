@@ -59,4 +59,11 @@ echo "Radar is running. You can switch apps; it keeps catching up in the backgro
 echo "Once you leave, it finishes scoring and stops by itself (about 5 minutes later, 30 at most)."
 echo "To stop now: press Ctrl+C here, or Exit on the Termux notification."
 wait "$PID"
+CODE=$?
 echo "Radar stopped."
+# Stopped by itself (smart stop): close Termux too, like tapping Exit on its notification, so nothing
+# is left behind. Not after Ctrl+C or a crash, so you can still read what happened.
+if [ "$CODE" = "0" ] && [ "${RADAR_CLOSE_TERMUX:-1}" = "1" ] && command -v am >/dev/null 2>&1; then
+  termux-wake-unlock; rm -f "$PIDFILE"
+  am startservice --user 0 -n com.termux/com.termux.app.TermuxService -a com.termux.service_stop >/dev/null 2>&1
+fi

@@ -2484,3 +2484,45 @@ def test_manifest_names_the_pc_app_over_tailscale(env):
     r = c.get("/manifest.webmanifest", headers={"Host": "my-pc.tail1234.ts.net"})
     assert r.get_json()["short_name"] == "Radar PC" and r.mimetype == "application/manifest+json"
     assert c.get("/manifest.webmanifest", headers={"X-Forwarded-Host": "my-pc.tail1234.ts.net"}).get_json()["short_name"] == "Radar PC"
+
+
+def test_phone_pages_watch_for_radar_stopping(env, monkeypatch):
+    from radar import web
+    c = web.app.test_client()
+    c.post("/login", data={"password": "hunter2-but-longer"})
+    assert b'data-phone="1"' not in c.get("/").data
+    monkeypatch.setenv("RADAR_PHONE", "1")
+    assert b'data-phone="1"' in c.get("/").data
+    js = c.get("/static/app.js").data
+    assert b"Radar has stopped" in js and b"/healthz" in js
+
+
+def test_phone_launcher_closes_termux_after_smart_stop():
+    sh = open("deploy/termux/radar.sh").read()
+    assert "com.termux.service_stop" in sh and 'CODE" = "0"' in sh and "RADAR_CLOSE_TERMUX" in sh
+
+
+def test_live_feed_works_even_with_a_future_dated_story(env):
+    """A source that dates its article tomorrow used to sit on top and stop the live feed."""
+    from datetime import datetime, timedelta, timezone
+    from radar import db, stories
+    from radar.web import app
+    now = datetime.now(timezone.utc)
+    db.insert_item({"uid": "future", "kind": "news", "source": "Odd", "url": "https://o.example/f",
+                    "title": "Okta patches SSO bypass flaw", "published": (now + timedelta(hours=9)).isoformat()})
+    assert db.connect().execute("SELECT published FROM items WHERE uid='future'").fetchone()[0] <= db.now_iso()
+    # one already stored with a future date is fixed when Radar starts
+    with db.tx() as c:
+        c.execute("UPDATE items SET published = ?, feed_at = ? WHERE uid='future'",
+                  ((now + timedelta(hours=9)).isoformat(),) * 2)
+    db.init()
+    assert db.connect().execute("SELECT feed_at FROM items WHERE uid='future'").fetchone()[0] <= db.now_iso()
+    stories.cluster(lambda *_: None)
+    c = app.test_client(); c.post("/login", data={"password": "hunter2-but-longer"})
+    top = db.list_items()[0]["id"]
+    assert c.get(f"/api/new-cards?top={top}").get_json()["ids"] == []
+    db.insert_item({"uid": "kyiv2", "kind": "news", "source": "The Record", "url": "https://r.example/k2",
+                    "title": "Russian hackers target Kyiv electric utility website", "published": db.now_iso()})
+    stories.cluster(lambda *_: None)
+    got = c.get(f"/api/new-cards?top={top}").get_json()
+    assert len(got["ids"]) == 1 and "Kyiv electric utility" in got["html"]

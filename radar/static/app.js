@@ -46,7 +46,8 @@
       busy = true;
       try {
         const params = new URLSearchParams({ since: live.dataset.since || "", view: live.dataset.view || "all",
-                                             sev: live.dataset.sev || "0" });
+                                             sev: live.dataset.sev || "0",
+                                             top: list.querySelector("[data-card-id]")?.dataset.cardId || "" });
         const r = await fetch(`/api/new-cards?${params}`, { credentials: "same-origin" });
         if (!r.ok) return;
         const data = await r.json();
@@ -271,4 +272,44 @@
     });
     refresh();
   }
+})();
+
+
+// --- Phone: say so when Radar has stopped ----------------------------------------------------------
+// On the phone, Radar stops itself a few minutes after you leave (to save battery). Android doesn't let
+// Radar close the app window it was shown in, so instead of a stale page that looks alive, the window
+// says Radar has stopped, and reloads by itself as soon as Radar is running again.
+(() => {
+  if (document.body.dataset.phone !== "1") return;
+  let down = 0, shown = null, timer = null;
+  const show = () => {
+    if (shown) return;
+    shown = document.createElement("div");
+    shown.className = "stopped-overlay";
+    shown.setAttribute("role", "alertdialog");
+    shown.innerHTML = '<div class="stopped-box"><h2>Radar has stopped</h2>'
+      + "<p>It closes itself a few minutes after you leave, to save battery.</p>"
+      + "<p>Tap the <b>Radar</b> widget on your home screen to start it again. This page reloads by itself once it's running.</p>"
+      + "<p class=\"src\">You can also just close this window.</p></div>";
+    document.body.appendChild(shown);
+  };
+  const check = async () => {
+    try {
+      const r = await fetch("/healthz", { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      if (shown) { location.reload(); return; }
+      down = 0;
+    } catch (_) {
+      down += 1;
+      if (down >= 2) show();   // two misses in a row, so a single hiccup doesn't flash it
+    }
+  };
+  const loop = () => {
+    clearTimeout(timer);
+    if (document.visibilityState !== "visible") return;   // nothing runs while the window is in the background
+    check().finally(() => { timer = setTimeout(loop, shown ? 5000 : 20000); });
+  };
+  document.addEventListener("visibilitychange", () => { down = 0; loop(); });
+  window.addEventListener("pageshow", () => { down = 0; loop(); });
+  loop();
 })();

@@ -699,7 +699,15 @@ def api_new_count():
     if view not in dict(VIEWS) or view == "starred":
         view = "all"
     top = db.list_items(view=view, min_severity=request.args.get("sev", type=int) or 0, limit=30)
-    fresh = [i for i in top if feed_key(i) > since and i.get("cluster_id") is not None]
+    first = request.args.get("top", type=int)
+    if first:
+        # Everything the feed now shows above the card at the top of your screen. Comparing positions
+        # (not timestamps) keeps working even if a source sent an odd or future date.
+        ids = [i["id"] for i in top]
+        above = top[:ids.index(first)] if first in ids else top
+        fresh = [i for i in above if i.get("cluster_id") is not None]
+    else:
+        fresh = [i for i in top if feed_key(i) > since and i.get("cluster_id") is not None]
     return jsonify(new=len(fresh), ids=[i["id"] for i in fresh], titles=[i["title"] for i in fresh[:5]])
 
 
@@ -713,7 +721,15 @@ def api_new_cards():
     if view not in dict(VIEWS) or view == "starred":
         view = "all"
     top = db.list_items(view=view, min_severity=request.args.get("sev", type=int) or 0, limit=30)
-    fresh = [i for i in top if feed_key(i) > since and i.get("cluster_id") is not None]
+    first = request.args.get("top", type=int)
+    if first:
+        # Everything the feed now shows above the card at the top of your screen. Comparing positions
+        # (not timestamps) keeps working even if a source sent an odd or future date.
+        ids = [i["id"] for i in top]
+        above = top[:ids.index(first)] if first in ids else top
+        fresh = [i for i in above if i.get("cluster_id") is not None]
+    else:
+        fresh = [i for i in top if feed_key(i) > since and i.get("cluster_id") is not None]
     html = render_template_string('{% for it in items %}{% include "_card.html" %}{% endfor %}', items=fresh)
     return jsonify(ids=[i["id"] for i in fresh], html=html, newest=feed_key(fresh[0]) if fresh else since)
 

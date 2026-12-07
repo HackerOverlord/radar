@@ -13,7 +13,7 @@
   <script src="{{ url_for('static', filename='app.js', v=asset_v) }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if phone_mode %} data-phone="1"{% endif %}>
   <header class="topbar">
     <a class="brand" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='icon.svg') }}" alt="" class="logo"><span class="brand-name">Radar</span></a>
     <div class="top-actions">
