@@ -153,6 +153,52 @@ def _content(title, names):
     return words - STOP - names
 
 
+_FIG_RE = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(million|billion|m\b|bn\b|k\b)?", re.I)
+
+
+@functools.lru_cache(maxsize=50000)
+def figures(title):
+    """Specific numbers in a headline (18,000 / 18000 / 2.5 million / 40k). Two reports of the same
+    breach often share nothing else: "IRCC access card system hacked, 18,000 staff exposed" and
+    "Immigration department says data of about 18,000 people hit by cyberattack"."""
+    out = set()
+    for num, unit in _FIG_RE.findall(title or ""):
+        try:
+            v = float(num.replace(",", ""))
+        except ValueError:
+            continue
+        mult = {"million": 1e6, "m": 1e6, "billion": 1e9, "bn": 1e9, "k": 1e3}.get((unit or "").lower(), 1)
+        v *= mult
+        if mult == 1 and 1900 <= v <= 2100 and "," not in num:
+            continue   # a year, not a figure
+        # Very round figures (1,000 / 5,000 / 10,000 / 1 million) turn up in many unrelated stories:
+        # only figures with at least two significant digits (18,000 / 2.5 million / 4,312) count.
+        if v >= 1000 and len(str(int(v)).rstrip("0")) >= 2:
+            out.add(int(v))
+    return frozenset(out)
+
+
+# Words every breach headline uses: sharing these says nothing about WHICH breach it is
+_BREACH_GENERIC = set("""
+data breach breached breaches hack hacked hacker hackers hacking attack attacked attacks attacker attackers
+cyberattack cyberattacks cyber exposed exposes expose exposing exposure stolen steal steals leak leaked leaks
+compromise compromised compromises compromising personal people users user customers customer clients client
+records record employees employee staff workers worker members accounts account information info details
+million billion thousand says said system systems department company firm government security hit hits
+affected affects impact impacted notify notifies notified investigating investigation confirms confirmed
+claims claimed reported report reports about after over more than nearly almost some least
+""".split())
+
+
+def _specific_overlap(a, b):
+    """Words (beyond the figure) both headlines share that say who or what was hit: 'immigration',
+    'access card', 'hospital'. Generic breach words ('data', 'hackers', 'users') don't count."""
+    stem = lambda t: {w[:6] for w in re.findall(r"[a-z][a-z-]{3,}", (t or "").lower())
+                      if w not in _BREACH_GENERIC and w not in STOP}
+    generic = {w[:6] for w in _BREACH_GENERIC}
+    return (stem(a) & stem(b)) - generic
+
+
 def _hours_apart(d1, d2):
     a, b = _parse(d1), _parse(d2)
     return abs((a - b).total_seconds()) / 3600 if a and b else None
@@ -167,6 +213,11 @@ def similar(a, b, date_a=None, date_b=None):
     hours = _hours_apart(date_a, date_b)
     if hours is not None and hours > 24 * 10:
         return False  # 10+ days apart: different events (or a much later follow-up)
+    if (figures(a) & figures(b) and event_types(a) & event_types(b) & {"incident", "vuln"}
+            and (hours is None or hours <= 24 * 7) and _specific_overlap(a, b)):
+        # The same breach told differently: same specific figure, both about an incident, AND a shared
+        # word about who/what was hit. A figure alone could be two different breaches.
+        return True
     na, nb = norm(a), norm(b)   # the measure depends on argument order: use both orders
     ratio = max(difflib.SequenceMatcher(None, na, nb).ratio(), difflib.SequenceMatcher(None, nb, na).ratio())
     ea, eb = entities(a), entities(b)
@@ -257,6 +308,7 @@ def cluster(log, days=14):
     # possibly be the same story (the rules need a shared name or CVE anyway). Comparing every article
     # with every other one made the 60-day re-grouping take hours.
     by_name, by_cve, no_names, sizes = defaultdict(list), defaultdict(list), [], defaultdict(int)
+    by_fig = defaultdict(list)
 
     def add_to_index(p):
         p["_ts"] = _parse(p.get("published"))
@@ -266,6 +318,8 @@ def cluster(log, days=14):
             by_name[n].append(p)
         for c in p["_cves"]:
             by_cve[c].append(p)
+        for f in figures(p["title"]):
+            by_fig[f].append(p)
         if not p["_names"]:
             no_names.append(p)
         sizes[p["cluster_id"]] += 1
@@ -285,6 +339,9 @@ def cluster(log, days=14):
                     maybe[p["id"]] = p
             for c in r_cves:
                 for p in by_cve[c]:
+                    maybe[p["id"]] = p
+            for f in figures(r["title"]):
+                for p in by_fig[f]:
                     maybe[p["id"]] = p
             for p in no_names:   # headlines without names: only nearby ones can match (by wording)
                 if r_ts and p["_ts"] and abs((r_ts - p["_ts"]).total_seconds()) <= 72 * 3600:
@@ -558,6 +615,25 @@ def regroup_v6(log=lambda *_: None):
         c.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('stories_v6', ?)", (db.now_iso(),))
     feed_order_v5(log)
     log("threads   re-grouped the last 60 days with stricter rules (shared names alone no longer merge stories)")
+
+
+def regroup_v7(log=lambda *_: None):
+    """Once: regroup the last 14 days so reports of one breach that share only a figure ("18,000")
+    become one story instead of three cards."""
+    conn = db.connect()
+    if conn.execute("SELECT 1 FROM kv WHERE key = 'stories_v7'").fetchone():
+        return
+    since = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+    with db.tx() as c:
+        c.execute("UPDATE items SET cluster_id = NULL, first_reported = NULL, feed_at = NULL, update_note = NULL, "
+                  "update_diff = NULL, bump_check = 0 WHERE COALESCE(published, fetched) >= ?", (since,))
+    cluster(log, days=14)
+    with db.tx() as c:
+        c.execute("UPDATE items SET bump_check = 0 WHERE bump_check != 0")
+        c.execute("DELETE FROM kv WHERE key = 'feed_v5'")
+        c.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('stories_v7', ?)", (db.now_iso(),))
+    feed_order_v5(log)
+    log("threads   re-grouped the last 14 days (reports of one breach that share a figure are now one story)")
 
 
 def is_followup(item):

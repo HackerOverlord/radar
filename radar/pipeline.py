@@ -86,6 +86,7 @@ def _run_cycle(parts=ALL_PARTS, include_sources=True, force=False):
                     stories.recheck_social_v3(log)
                     stories.regroup_v4(log)
                     stories.regroup_v6(log)
+                    stories.regroup_v7(log)
                     stories.feed_order_v5(log)
                     stories.cluster(log)
                     # Score new articles FIRST: it's quick (batches) and the feed shows "–" until it's done.

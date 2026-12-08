@@ -2526,3 +2526,27 @@ def test_live_feed_works_even_with_a_future_dated_story(env):
     stories.cluster(lambda *_: None)
     got = c.get(f"/api/new-cards?top={top}").get_json()
     assert len(got["ids"]) == 1 and "Kyiv electric utility" in got["html"]
+
+
+def test_same_breach_with_only_a_figure_in_common_is_one_story(env):
+    from datetime import datetime, timedelta, timezone
+    from radar import db, stories
+    s = stories.similar
+    a = "Immigration department says personal data of about 18,000 people hit by cyberattack"
+    b = "[unconfirmed] IRCC access card system hacked, 18,000 staff exposed"
+    c = "Hack of Immigration Department's access card system compromises data of 18,000 workers"
+    assert s(a, c) and s(b, c)            # 'immigration' / 'access card' shared, plus 18,000
+    assert not s(a, b)                    # only the figure in common: not enough on its own
+    assert not s("Hospital breach exposes data of 18,000 patients", "Retailer hacked, 18,000 customers exposed")
+    assert not s(c, "Nvidia unveils 18,000-core chip for AI data centers")       # a launch, not a breach
+    assert stories.figures("Breach hits 2.5 million in 2026") == {2500000}
+    assert stories.figures("Breach exposes 10,000 users, 1 million records and 5,000 emails") == frozenset()
+    assert not s("Hospital breach exposes 10,000 patients", "Retailer hacked, 10,000 customers exposed")
+    now = datetime.now(timezone.utc)
+    for i, (t, h) in enumerate(((b, 70), (c, 66), (a, 14))):
+        db.insert_item({"uid": f"ircc{i}", "kind": "news", "source": f"Outlet{i}", "url": f"https://o.example/{i}",
+                        "title": t, "published": (now - timedelta(hours=h)).isoformat()})
+    stories.cluster(lambda *_: None)
+    ids = {r[0] for r in db.connect().execute("SELECT cluster_id FROM items WHERE uid LIKE 'ircc%'")}
+    assert len(ids) == 1
+    assert len([i for i in db.list_items() if i["uid"].startswith("ircc")]) == 1   # one card in the feed
