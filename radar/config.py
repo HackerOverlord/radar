@@ -254,8 +254,10 @@ FEEDS = [
     {"name": "CBC Technology", "url": "https://www.cbc.ca/webfeed/rss/rss-technology", "kind": "security"},
     # More government cyber agencies (official feeds; everything they publish is cyber)
     {"name": "UK NCSC", "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml", "kind": "security"},
-    {"name": "Australian Cyber Security Centre (alerts)", "url": "https://www.cyber.gov.au/rss/alerts", "kind": "security"},
-    {"name": "Australian Cyber Security Centre (advisories)", "url": "https://www.cyber.gov.au/rss/advisories", "kind": "security"},
+    # Australia's ACSC: cyber.gov.au hangs up on every automated request (even ones that look like a
+    # browser), so its own RSS feeds never load. Google News carries its alerts and advisories instead.
+    {"name": "Australian Cyber Security Centre", "kind": "security",
+     "url": "https://news.google.com/rss/search?q=site%3Acyber.gov.au+when%3A7d&hl=en-AU&gl=AU&ceid=AU%3Aen"},
     {"name": "CERT/CC Vulnerability Notes", "url": "https://www.kb.cert.org/vulfeed/", "kind": "security"},
     {"name": "FBI IC3 Industry Alerts", "url": "https://www.ic3.gov/CSA/RSS", "kind": "security"},
     {"name": "NIST Cybersecurity Insights", "url": "https://www.nist.gov/blogs/cybersecurity-insights/rss.xml", "kind": "security"},

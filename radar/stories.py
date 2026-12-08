@@ -627,11 +627,13 @@ def regroup_v7(log=lambda *_: None):
     with db.tx() as c:
         c.execute("UPDATE items SET cluster_id = NULL, first_reported = NULL, feed_at = NULL, update_note = NULL, "
                   "update_diff = NULL, bump_check = 0 WHERE COALESCE(published, fetched) >= ?", (since,))
+        # Marked done right away: if Radar stops halfway (the phone's smart stop), the normal grouping
+        # finishes the rest next time instead of starting the whole regroup over again.
+        c.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('stories_v7', ?)", (db.now_iso(),))
+        c.execute("DELETE FROM kv WHERE key = 'feed_v5'")
     cluster(log, days=14)
     with db.tx() as c:
         c.execute("UPDATE items SET bump_check = 0 WHERE bump_check != 0")
-        c.execute("DELETE FROM kv WHERE key = 'feed_v5'")
-        c.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('stories_v7', ?)", (db.now_iso(),))
     feed_order_v5(log)
     log("threads   re-grouped the last 14 days (reports of one breach that share a figure are now one story)")
 
