@@ -4,6 +4,7 @@ Web Push needs a server that's always on, so on the phone Radar posts a normal A
 instead, through the free Termux:API add-on (`termux-notification`). It only works while Radar is
 running: once the smart stop switches Radar off, nothing is watching the news.
 """
+import json
 import logging
 import os
 import shutil
@@ -20,11 +21,46 @@ def enabled():
     return os.environ.get("RADAR_PHONE") == "1"
 
 
-def min_severity():
+SETTINGS_KEY = "phone_alert_settings"
+
+
+def _env_min():
     try:
         return int(os.environ.get("RADAR_PHONE_ALERT_MIN", config.ALERT_MIN_SEVERITY))
     except ValueError:
         return 8
+
+
+def settings():
+    """This phone's alert settings, the same ones a device has on the PC: level, categories, quiet hours,
+    unconfirmed stories. Changed on the 🔔 page; RADAR_PHONE_ALERT_MIN in .env only sets the starting level."""
+    from . import db, webpush
+    s = {"min_severity": _env_min(), "categories": [c for c, _ in webpush.ALL_CATEGORIES],
+         "quiet_hours": 1, "include_unconfirmed": 0}
+    try:
+        row = db.connect().execute("SELECT value FROM kv WHERE key = ?", (SETTINGS_KEY,)).fetchone()
+        if row and row[0]:
+            saved = json.loads(row[0])
+            s.update({k: saved[k] for k in s if k in saved})
+    except (ValueError, TypeError):
+        pass
+    return s
+
+
+def save_settings(min_severity, categories, quiet_hours, include_unconfirmed):
+    from . import db, webpush
+    data = {"min_severity": max(0, min(10, int(min_severity))),
+            "categories": [c for c, _ in webpush.ALL_CATEGORIES if c in (categories or [])],
+            "quiet_hours": 1 if quiet_hours else 0,
+            "include_unconfirmed": 1 if include_unconfirmed else 0}
+    with db.tx() as c:
+        c.execute("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                  (SETTINGS_KEY, json.dumps(data)))
+    return data
+
+
+def min_severity():
+    return settings()["min_severity"]
 
 
 def fresh_hours():
@@ -85,7 +121,10 @@ def notify(title, body, item_id=None, tag="radar"):
 
 
 def wants(item):
-    return enabled() and (item.get("severity") or 0) >= min_severity() and is_fresh(item)
+    """Same rules as a device on the PC (level, categories, quiet hours, unconfirmed), plus: only stories
+    first reported recently, so a catch-up after a day away doesn't buzz the phone with old news."""
+    from . import webpush
+    return enabled() and is_fresh(item) and webpush.wants(settings(), item)
 
 
 def send_item(item):

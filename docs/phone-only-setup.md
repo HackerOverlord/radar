@@ -83,9 +83,11 @@ Termux open instead. A Radar window left open in Chrome says "Radar has stopped"
 when you start Radar again from the widget.
 
 ## Alerts
-While Radar runs, stories rated **8+** that were first reported in the last **6 hours** appear as
-notifications (tap one to open the story). Open **🔔** in Radar and press **Send a test alert** to check.
-Change them in `~/radar/.env`: `RADAR_PHONE_ALERT_MIN=` (the 8) and `RADAR_PHONE_ALERT_HOURS=` (the 6).
+While Radar runs, stories that match your alert settings and were first reported in the last **6 hours**
+appear as notifications (tap one to open the story). Set them on Radar's **🔔** page, the same options a
+device has on the PC: the level (9+, 8+, 7+ or 5+), categories, quiet hours (11 p.m.–7 a.m., only 9–10 gets
+through) and whether to include [unconfirmed] stories. **Send a test alert** checks they work.
+The 6 hours is `RADAR_PHONE_ALERT_HOURS=` in `~/radar/.env`.
 For alerts all day even when Radar is closed, something has to keep running: your PC's Radar (alerts
 reach the phone over Tailscale while the PC is on) or a cloud server ([cloud-setup.md](cloud-setup.md)).
 

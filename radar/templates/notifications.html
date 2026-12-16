@@ -8,19 +8,40 @@
 <section class="block">
   <h2>This phone</h2>
   {% if phone_alert[0] %}
-  <p>✅ <b>Alerts are on while Radar is running.</b> Stories rated <b>{{ phone_alert_min }}+</b> that were first
-  reported in the last {{ '%g' % phone_alert_hours }} hours pop up as notifications; tap one to open the story.</p>
+  <p>✅ <b>Alerts are on while Radar is running.</b> Stories that match the settings below pop up as
+  notifications; tap one to open the story.</p>
   {% else %}
   <p>⚠️ <b>Alerts aren't working yet.</b> {{ phone_alert[1] }}</p>
   {% endif %}
   <p class="src">Radar can only alert you while it's running: once it stops itself (a few minutes after you leave,
   when the catch-up is done) nothing is watching the news. Older big stories wait at the top of your feed instead.</p>
-  <form method="post" action="{{ url_for('phone_test_alert') }}">
+  <form class="device" method="post" action="{{ url_for('phone_alert_settings') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button class="btn">📨 Send a test alert</button>
+    <div class="op-head"><b>This phone</b><span class="src">Android notifications</span></div>
+    <label>Alert me for stories rated
+      <select name="min_severity">
+        {% for v, t in [(9, '9+ critical only'), (8, '8+ high and critical'), (7, '7+ high'), (5, '5+ moderate and up')] %}
+        <option value="{{ v }}" {{ 'selected' if phone_settings.min_severity == v }}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="checks">
+      {% for c, name in cats %}
+      <label><input type="checkbox" name="categories" value="{{ c }}" {{ 'checked' if c in phone_settings.categories }}> {{ name }}</label>
+      {% endfor %}
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" name="quiet_hours" value="1" {{ 'checked' if phone_settings.quiet_hours }}> Quiet hours 11 p.m.–7 a.m. (only 9–10 severity gets through)</label>
+      <label><input type="checkbox" name="include_unconfirmed" value="1" {{ 'checked' if phone_settings.include_unconfirmed }}> Include [unconfirmed] stories</label>
+    </div>
+    <div class="actions">
+      <button class="btn">Save</button>
+      <button class="btn ghost" formaction="{{ url_for('phone_test_alert') }}">📨 Send a test alert</button>
+    </div>
   </form>
-  <p class="src">Change the level with <code>RADAR_PHONE_ALERT_MIN=</code> and the time window with
-  <code>RADAR_PHONE_ALERT_HOURS=</code> in <code>~/radar/.env</code>.</p>
+  <p class="src">Only stories first reported in the last {{ '%g' % phone_alert_hours }} hours alert you, so a
+  catch-up after time away doesn't buzz you with old news (<code>RADAR_PHONE_ALERT_HOURS=</code> in
+  <code>~/radar/.env</code>).</p>
 </section>
 {% else %}
 <section class="block" id="push-box"{% if desktop_app and pc_label %} data-pc-label="{{ pc_label }}"{% endif %}>

@@ -572,6 +572,7 @@ def notifications():
     return render_template("notifications.html", devices=devices, cats=webpush.ALL_CATEGORIES,
                            secure=secure, tz=config.TIMEZONE, pc_label=pc_label,
                            phone_alert=phonealert.status(), phone_alert_min=phonealert.min_severity(),
+                           phone_settings=phonealert.settings(),
                            phone_alert_hours=phonealert.fresh_hours(),
                            desktop_app=bool(os.environ.get("RADAR_DESKTOP"))
                            and from_this_pc())
@@ -631,6 +632,17 @@ def push_settings(sub_id):
                             request.form.getlist("categories"), request.form.get("quiet_hours"),
                             request.form.get("include_unconfirmed"))
     flash("Notification settings saved.")
+    return redirect(url_for("notifications"))
+
+
+@app.post("/phone/alert-settings")
+@login_required
+def phone_alert_settings():
+    """The phone's own alert settings (Radar running on the phone)."""
+    from . import phonealert
+    phonealert.save_settings(request.form.get("min_severity", 8, type=int), request.form.getlist("categories"),
+                             request.form.get("quiet_hours"), request.form.get("include_unconfirmed"))
+    flash("Alert settings saved. They apply from the next check.")
     return redirect(url_for("notifications"))
 
 

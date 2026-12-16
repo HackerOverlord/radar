@@ -2297,8 +2297,8 @@ def test_phone_alerts_through_termux_api(env, monkeypatch, tmp_path):
     db.insert_item({"uid": "pa-low", "kind": "news", "source": "Test", "url": "https://e.com/l",
                     "title": "Minor tool update", "published": now.isoformat()})
     with db.tx() as c:
-        c.execute("UPDATE items SET analysed = 2, severity = 9 WHERE uid IN ('pa-new', 'pa-old')")
-        c.execute("UPDATE items SET analysed = 2, severity = 3 WHERE uid = 'pa-low'")
+        c.execute("UPDATE items SET analysed = 2, severity = 9, category = 'vuln' WHERE uid IN ('pa-new', 'pa-old')")
+        c.execute("UPDATE items SET analysed = 2, severity = 3, category = 'vuln' WHERE uid = 'pa-low'")
     notify.alert_new_critical(lambda m: None)
     shown = log_file.read_text()
     assert "Critical zero-day under attack" in shown       # fresh + 9/10: alerts
@@ -2474,11 +2474,12 @@ def test_alerted_story_is_on_top_of_the_feed(env, monkeypatch):
     with db.tx() as c:
         c.execute("UPDATE items SET cluster_id = 77, feed_at = published, first_reported = ? WHERE uid = 'th-old'", (old,))
         c.execute("UPDATE items SET cluster_id = 77, feed_at = NULL, first_reported = ?, analysed = 2, severity = 9, "
-                  "relevance = 8 WHERE uid = 'th-new'", (old,))
-        c.execute("UPDATE items SET analysed = 2, severity = 9, relevance = 2 WHERE uid = 'offtopic'")
+                  "relevance = 8, category = 'breach' WHERE uid = 'th-new'", (old,))
+        c.execute("UPDATE items SET analysed = 2, severity = 9, relevance = 2, category = 'breach' WHERE uid = 'offtopic'")
         c.execute("UPDATE items SET alerted = 1, relevance = 6 WHERE uid LIKE 'filler%' OR uid = 'th-old'")
     feed = [i["uid"] for i in db.list_items(limit=50)]
     assert "th-new" not in feed                           # before: hidden behind the old card
+    phonealert.save_settings(8, ["ai-security", "ai", "cyber", "advisories"], False, True)  # unconfirmed on
     notify.alert_new_critical(lambda m: None)
     feed = [i["uid"] for i in db.list_items(limit=50)]
     assert feed[0] in ("th-new", "offtopic") and set(feed[:2]) == {"th-new", "offtopic"}
@@ -2650,3 +2651,36 @@ def test_ai_duplicate_check(env, monkeypatch):
     logs = []
     assert dedupe.check(logs.append) == 0
     assert get(d)["dup_checked"] == 0 and any("AI unavailable" in l for l in logs)
+
+
+
+def test_phone_alert_settings_like_a_pc_device(env, monkeypatch, tmp_path):
+    """The phone's 🔔 page has the same settings as a device on the PC, saved without editing .env."""
+    from datetime import datetime, timezone
+    from radar import db, phonealert, web
+    monkeypatch.setenv("RADAR_PHONE", "1")
+    monkeypatch.setattr(phonealert, "_disabled_reason", None)
+    s = phonealert.settings()
+    assert s["min_severity"] == 8 and s["quiet_hours"] == 1 and s["include_unconfirmed"] == 0 and len(s["categories"]) == 4
+    c = web.app.test_client()
+    c.post("/login", data={"password": "hunter2-but-longer"})
+    page = c.get("/notifications").data
+    assert b"Alert me for stories rated" in page and b"Quiet hours" in page and b"Include [unconfirmed]" in page
+    with c.session_transaction() as sess:
+        tok = sess.get("csrf") or "x"; sess["csrf"] = tok
+    r = c.post("/phone/alert-settings", data={"csrf": tok, "min_severity": "7", "categories": ["ai", "cyber"],
+                                              "include_unconfirmed": "1"}, follow_redirects=True)
+    assert b"Alert settings saved" in r.data
+    s = phonealert.settings()
+    assert s == {"min_severity": 7, "categories": ["ai", "cyber"], "quiet_hours": 0, "include_unconfirmed": 1}
+    now = datetime.now(timezone.utc).isoformat()
+    base = {"id": 1, "published": now, "first_reported": now, "kind": "news"}
+    monkeypatch.setattr(__import__("radar.webpush", fromlist=["x"]), "_quiet_now", lambda: True)
+    assert phonealert.wants({**base, "title": "Big AI flaw", "severity": 7, "category": "ai"})       # 7+, AI, quiet off
+    assert not phonealert.wants({**base, "title": "Advisory", "severity": 9, "kind": "advisory"})   # advisories unticked
+    assert not phonealert.wants({**base, "title": "Small flaw", "severity": 6, "category": "ai"})   # below 7
+    assert phonealert.wants({**base, "title": "[unconfirmed] AI leak", "severity": 8, "category": "ai"})
+    phonealert.save_settings(7, ["ai"], True, False)
+    assert not phonealert.wants({**base, "title": "[unconfirmed] AI leak", "severity": 8, "category": "ai"})
+    assert not phonealert.wants({**base, "title": "Night flaw", "severity": 8, "category": "ai"})  # quiet hours
+    assert phonealert.wants({**base, "title": "Night zero-day", "severity": 9, "category": "ai"})  # 9+ gets through
