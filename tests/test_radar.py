@@ -2558,3 +2558,19 @@ def test_same_breach_with_only_a_figure_in_common_is_one_story(env):
     ids = {r[0] for r in db.connect().execute("SELECT cluster_id FROM items WHERE uid LIKE 'ircc%'")}
     assert len(ids) == 1
     assert len([i for i in db.list_items() if i["uid"].startswith("ircc")]) == 1   # one card in the feed
+
+
+def test_general_feed_keeps_only_ai_and_cyber_stories():
+    from radar import feeds
+    rss = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>CBC</title>
+    <item><title>Wildfires, record-breaking rainfall and heat waves: The top 10 weather events of 2026</title>
+      <link>https://cbc.example/weather</link><description>Communities evacuating by boat.</description></item>
+    <item><title>Immigration department says personal data of about 18,000 people hit by cyberattack</title>
+      <link>https://cbc.example/ircc</link><description>The department is notifying people.</description></item>
+    <item><title>Ottawa to regulate AI chatbots for kids</title>
+      <link>https://cbc.example/ai</link><description>New rules.</description></item>
+    </channel></rss>"""
+    got = [i["url"] for i in feeds.parse_feed({"name": "CBC Technology", "kind": "general"}, rss)]
+    assert got == ["https://cbc.example/ircc", "https://cbc.example/ai"]
+    # other feeds keep everything, as before
+    assert len(feeds.parse_feed({"name": "X", "kind": "security"}, rss)) == 3

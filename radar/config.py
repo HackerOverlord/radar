@@ -251,7 +251,8 @@ FEEDS = [
     {"name": "Schneier on Security", "url": "https://www.schneier.com/feed/atom/", "kind": "security"},
     {"name": "CISA Advisories", "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml", "kind": "security"},
     {"name": "Canadian Centre for Cyber Security", "url": "https://www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en", "kind": "security"},
-    {"name": "CBC Technology", "url": "https://www.cbc.ca/webfeed/rss/rss-technology", "kind": "security"},
+    # CBC's "Technology & Science" also carries weather, space and climate: "general" keeps only AI/cyber stories
+    {"name": "CBC Technology", "url": "https://www.cbc.ca/webfeed/rss/rss-technology", "kind": "general"},
     # More government cyber agencies (official feeds; everything they publish is cyber)
     {"name": "UK NCSC", "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml", "kind": "security"},
     # Australia's ACSC isn't listed: cyber.gov.au hangs up on every automated request (even ones that look

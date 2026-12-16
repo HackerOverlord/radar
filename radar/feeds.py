@@ -44,6 +44,14 @@ AI_SECURITY_WORDS = ["prompt injection", "jailbreak", "jailbroken", "flaw", "att
                      "bypass", "abuse", "abused", "scam", "fraud", "security"]
 
 
+def _general_keep():
+    """What a broad outlet's story must mention to be kept (feeds with kind "general")."""
+    return config.AI_KEYWORDS + config.SECURITY_KEYWORDS + AI_SECURITY_WORDS + [
+        "cyber", "cyberattack", "cyberattacks", "cybersecurity", "cyber attack", "hack", "hackers", "hacking",
+        "data breach", "personal data", "privacy", "spyware", "surveillance", "scammers", "outage", "encryption",
+        "password", "passwords", "deepfakes", "chatbot", "chatbots", "algorithm", "algorithms"]
+
+
 def guess_category(title, content, feed_kind):
     """Cheap keyword categorisation used before (or instead of) the AI triage."""
     text = f"{title} {content}".lower()
@@ -93,6 +101,8 @@ def parse_feed(feed, body):
         content = clean_text(e.get("summary") or "")
         if not content and e.get("content"):
             content = clean_text(e["content"][0].get("value", ""))
+        if feed["kind"] == "general" and not _has_kw(f"{title} {content}".lower(), _general_keep()):
+            continue   # a broad outlet (weather, science, gadgets...): only its AI and cyber stories
         out.append({
             "uid": link.split("#")[0],
             "kind": "news",
