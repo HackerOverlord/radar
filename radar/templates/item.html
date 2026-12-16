@@ -98,7 +98,7 @@
     <h2>Story timeline</h2>
     <p class="src">First reported {{ (it.first_reported or it.published)|ago }}{% if it.outside_outlets %} · also covered by {{ it.outside_outlets }} other outlets Radar found in a look-back search{% endif %}</p>
     {% if thread %}
-    <ul class="filed">
+    <ul class="filed timeline">
     {% for t in thread %}<li><span class="src">{{ t.published|ago }}</span><a href="{{ url_for('item', item_id=t.id) }}">{{ t.title }}</a><span class="src">{{ t.source }}</span></li>{% endfor %}
     </ul>
     {% endif %}

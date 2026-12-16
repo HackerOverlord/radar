@@ -173,7 +173,13 @@ html:has(#live-feed) { overflow-anchor: none; }
 .official-note { color: #7ff0c8; }
 .coverage-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .block .filed li { grid-template-columns: auto 1fr; }
-.block .filed li > .src:first-child { white-space: nowrap; }
+.block .filed li > .src:first-child { white-space: nowrap; grid-column: 1; grid-row: 1 / span 2; }
+.block .filed li > a { grid-column: 2; }
+/* Phones: the time, headline and outlet stacked, so nothing gets squeezed into a one-letter column */
+@media (max-width: 640px) {
+  .filed.timeline li { display: block; }
+  .filed.timeline li > .src, .filed.timeline li > a { display: block; }
+}
 .chip.kit { color: #04221e; background: #7ff0c8; border-color: #7ff0c8; font-weight: 700; }
 .nokit { color: var(--muted); font-size: .88rem; }
 .kits-help { margin: 0 0 12px; }
