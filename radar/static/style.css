@@ -251,6 +251,11 @@ html:has(#live-feed) { overflow-anchor: none; }
 /* A slider's thumb centre runs from half a thumb in from the left to half a thumb in from the right (~16 px thumb) */
 .hud-scale span { position: absolute; top: 0; white-space: nowrap;
   left: calc(8px + (100% - 16px) * var(--at)); transform: translateX(calc(-100% * var(--at))); }
+/* Set here, not in the page: Radar's security policy blocks styles written inside pages */
+.hud-scale .at-15m { --at: 0; }
+.hud-scale .at-6h { --at: 0.5333; }   /* slider step 8 of 15 */
+.hud-scale .at-1d { --at: 0.8; }      /* step 12 of 15 */
+.hud-scale .at-3d { --at: 1; }
 .hud-select { background: #08121b; color: #e8f9ff; border: 1px solid var(--hud-dim); border-radius: 8px; padding: .4rem .5rem; font: inherit; max-width: 100%; }
 .hud-voice { display: flex; gap: .5rem; align-items: center; }
 .hud-voice .hud-select { flex: 1; min-width: 0; }
