@@ -76,9 +76,9 @@
     <input type="range" id="window" min="0" max="15" step="1" aria-label="Time window" class="hud-range"
            data-initial="{{ prefs.minutes }}">
     {# Each label sits where the slider actually lands on it (the slider's steps aren't evenly spaced in time:
-       15 min is step 0, 6 h step 8, 1 day step 12, 3 days step 15, out of 15) #}
+       15 min is step 0, 2 h step 5, 6 h step 8, 3 days step 15, out of 15. No "1 day" label: it would collide with "3 days") #}
     <div class="hud-scale">
-      <span class="at-15m">15 min</span><span class="at-6h">6 h</span><span class="at-1d">1 day</span><span class="at-3d">3 days</span>
+      <span class="at-15m">15 min</span><span class="at-2h">2 h</span><span class="at-6h">6 h</span><span class="at-3d">3 days</span>
     </div>
   </div>
 

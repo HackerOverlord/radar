@@ -254,7 +254,7 @@ html:has(#live-feed) { overflow-anchor: none; }
 /* Set here, not in the page: Radar's security policy blocks styles written inside pages */
 .hud-scale .at-15m { --at: 0; }
 .hud-scale .at-6h { --at: 0.5333; }   /* slider step 8 of 15 */
-.hud-scale .at-1d { --at: 0.8; }      /* step 12 of 15 */
+.hud-scale .at-2h { --at: 0.3333; }   /* step 5 of 15 */
 .hud-scale .at-3d { --at: 1; }
 .hud-select { background: #08121b; color: #e8f9ff; border: 1px solid var(--hud-dim); border-radius: 8px; padding: .4rem .5rem; font: inherit; max-width: 100%; }
 .hud-voice { display: flex; gap: .5rem; align-items: center; }
