@@ -399,6 +399,17 @@ def find_coverage(item_id):
     return redirect(url_for("item", item_id=item_id))
 
 
+@app.post("/item/<int:item_id>/split")
+@login_required
+def split_story(item_id):
+    """'Not the same story': undo the AI duplicate check's merge for this article."""
+    from . import dedupe
+    if not dedupe.split(item_id):
+        abort(404)
+    flash("Done: this article is its own story again, and Radar won't group it automatically.")
+    return redirect(url_for("item", item_id=item_id))
+
+
 @app.post("/item/<int:item_id>/star")
 @login_required
 def star(item_id):

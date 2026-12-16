@@ -2574,3 +2574,79 @@ def test_general_feed_keeps_only_ai_and_cyber_stories():
     assert got == ["https://cbc.example/ircc", "https://cbc.example/ai"]
     # other feeds keep everything, as before
     assert len(feeds.parse_feed({"name": "X", "kind": "security"}, rss)) == 3
+
+
+def test_ai_duplicate_check(env, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from radar import db, dedupe, llm, stories, web
+    now = datetime.now(timezone.utc)
+
+    def add(uid, title, summary, hours, source):
+        db.insert_item({"uid": uid, "kind": "news", "source": source, "url": f"https://{source.lower()}.example/{uid}",
+                        "title": title, "published": (now - timedelta(hours=hours)).isoformat()})
+        i = db.connect().execute("SELECT id FROM items WHERE uid = ?", (uid,)).fetchone()[0]
+        db.update_item(i, summary=summary, analysed=1, severity=6, relevance=7, scored_by="ai")
+        return i
+
+    a = add("ircc", "[unconfirmed] IRCC access card system hacked, 18,000 staff exposed",
+            "Hackers accessed Immigration, Refugees and Citizenship Canada's employee access-card system.", 70, "Memo")
+    b = add("ctv", "Immigration department says personal data of about 18,000 people hit by cyberattack",
+            "Canada's immigration department confirmed a cyberattack on its access card system.", 14, "CTV")
+    c = add("hosp", "Ontario hospital network hit by ransomware, surgeries delayed",
+            "A ransomware attack forced an Ontario hospital network to delay surgeries.", 10, "CBC")
+    stories.cluster(lambda *_: None)
+    with db.tx() as cx:   # pretend the headline rules missed the IRCC pair (they're different stories now)
+        cx.execute("UPDATE items SET cluster_id = id, dup_checked = 0")
+    asked = []
+
+    def fake_chat_any(models, system, user, **kw):
+        asked.append(user)
+        # The AI says the CTV report is the same event as the IRCC memo; the hospital is its own story
+        out = []
+        for i, block in enumerate(user.split("NEW article ")[1:]):
+            head = block.split("\n")[1]
+            out.append({"i": i, "same_as": "A" if "Immigration department" in head and "IRCC" in block else None})
+        return "fake", {"items": out}
+    monkeypatch.setattr(llm, "chat_any", fake_chat_any)
+
+    assert dedupe.check(lambda *_: None) == 1
+    get = lambda i: db.get_item(i)
+    assert get(b)["cluster_id"] == get(a)["cluster_id"] and get(b)["dup_checked"] == dedupe.MERGED
+    assert get(c)["dup_checked"] == dedupe.CHECKED and get(c)["cluster_id"] != get(a)["cluster_id"]
+    assert all("Ontario hospital" not in q.split("EXISTING")[1] for q in asked if "IRCC" in q.split("EXISTING")[0])
+    cards = [i["id"] for i in db.list_items(limit=50)]
+    assert c in cards and len({a, b} & set(cards)) == 1          # the IRCC story is one card now
+    # first confirmed report keeps the story on top
+    assert get(b)["feed_at"]
+    # checked once: not asked again
+    n = len(asked)
+    dedupe.check(lambda *_: None)
+    assert len(asked) == n
+
+    # "Not the same story" undoes it, for good
+    client = web.app.test_client(); client.post("/login", data={"password": "hunter2-but-longer"})
+    page = client.get(f"/item/{b}").data
+    assert b"Not the same story" in page
+    with client.session_transaction() as s:
+        tok = s.get("csrf") or "x"; s["csrf"] = tok
+    r = client.post(f"/item/{b}/split", data={"csrf": tok}, follow_redirects=True)
+    assert b"its own story again" in r.data
+    assert get(b)["cluster_id"] == -b and get(b)["dup_checked"] == dedupe.SPLIT
+    assert {a, b} <= set(i["id"] for i in db.list_items(limit=50))
+    assert b"Not the same story" not in client.get(f"/item/{b}").data
+
+    # AI unavailable: nothing marked, tried again next round
+    with db.tx() as cx:
+        cx.execute("UPDATE items SET dup_checked = 0 WHERE id = ?", (c,))
+    d = add("hosp2", "Ontario hospital ransomware attack delays surgeries at second site",
+            "The ransomware attack on the Ontario hospital network spread.", 2, "CTV")
+    stories.cluster(lambda *_: None)
+    with db.tx() as cx:
+        cx.execute("UPDATE items SET cluster_id = id WHERE id = ?", (d,))
+
+    def down(*a, **k):
+        raise llm.OutOfBudget("all models out")
+    monkeypatch.setattr(llm, "chat_any", down)
+    logs = []
+    assert dedupe.check(logs.append) == 0
+    assert get(d)["dup_checked"] == 0 and any("AI unavailable" in l for l in logs)

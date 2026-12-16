@@ -13,7 +13,7 @@ import os
 import threading
 from datetime import datetime, timezone
 
-from . import advisories, agencies, agents, budget, council, db, feeds, health, notify, search, stories
+from . import advisories, agencies, agents, budget, council, db, feeds, health, notify, search, stories, dedupe
 
 _analysis_lock = threading.Lock()
 ALL_PARTS = ("feeds", "advisories", "kev", "agencies", "agents")
@@ -94,6 +94,11 @@ def _run_cycle(parts=ALL_PARTS, include_sources=True, force=False):
                     # The update checks below are slow (a web search + an AI call per article), so they go after.
                     council.triage(stories.by_scoring_priority(db.items_needing(0, limit=150)), log)
                     council.rescore_pending(log)
+                    # Repeats the headline rules missed: merge them before anything alerts on them
+                    try:
+                        dedupe.check(log)
+                    except Exception as e:  # never let the check stop scoring or alerts
+                        log(f"dupes     failed: {e}")
                     council.recheck_updates_v2(log)
                     council.check_updates(log)
                     stories.history_check(log, lambda q: search.google_news(q, window="30d"))

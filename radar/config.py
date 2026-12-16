@@ -229,6 +229,8 @@ COUNCIL_MIN_RELEVANCE = int(os.environ.get("COUNCIL_MIN_RELEVANCE", "6"))
 # Cap per cycle to stay inside free-tier rate limits
 COUNCIL_MAX_ITEMS = int(os.environ.get("COUNCIL_MAX_ITEMS", "12"))
 TRIAGE_BATCH = int(os.environ.get("TRIAGE_BATCH", "10"))
+# After scoring, ask the AI whether a new story card is really a repeat of a recent story (see dedupe.py)
+DEDUPE_ENABLED = os.environ.get("DEDUPE_ENABLED", "1") == "1"
 
 # --- Alerts (optional) -------------------------------------------------------
 # Install the free "ntfy" app on your phone and subscribe to this topic.
@@ -249,10 +251,22 @@ FEEDS = [
     {"name": "SecurityWeek", "url": "https://www.securityweek.com/feed/", "kind": "security"},
     {"name": "The Record", "url": "https://therecord.media/feed", "kind": "security"},
     {"name": "Schneier on Security", "url": "https://www.schneier.com/feed/atom/", "kind": "security"},
+    {"name": "Ars Technica Security", "url": "https://arstechnica.com/security/feed/", "kind": "security"},
+    {"name": "The Register Security", "url": "https://www.theregister.com/security/headlines.atom", "kind": "security"},
+    {"name": "CyberScoop", "url": "https://cyberscoop.com/feed/", "kind": "security"},
+    {"name": "SecurityAffairs", "url": "https://securityaffairs.com/feed", "kind": "security"},
+    # Threat research: where many stories break before the news sites write them up
+    {"name": "Unit 42", "url": "https://unit42.paloaltonetworks.com/feed/", "kind": "security"},
+    {"name": "Microsoft Security", "url": "https://www.microsoft.com/en-us/security/blog/feed/", "kind": "security"},
     {"name": "CISA Advisories", "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml", "kind": "security"},
     {"name": "Canadian Centre for Cyber Security", "url": "https://www.cyber.gc.ca/api/cccs/rss/v1/get?feed=alerts_advisories&lang=en", "kind": "security"},
     # CBC's "Technology & Science" also carries weather, space and climate: "general" keeps only AI/cyber stories
     {"name": "CBC Technology", "url": "https://www.cbc.ca/webfeed/rss/rss-technology", "kind": "general"},
+    # Global News: Canadian national news (cyberattacks on Ottawa, banks, breaches...) and its tech section.
+    # "general": only the stories that mention AI or cyber topics are kept.
+    {"name": "Global News", "url": "https://globalnews.ca/canada/feed/", "kind": "general"},
+    {"name": "Global News Tech", "url": "https://globalnews.ca/tech/feed/", "kind": "general"},
+    {"name": "CTV News", "url": "https://www.ctvnews.ca/arc/outboundfeeds/rss/category/canada/?outputType=xml", "kind": "general"},
     # More government cyber agencies (official feeds; everything they publish is cyber)
     {"name": "UK NCSC", "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml", "kind": "security"},
     # Australia's ACSC isn't listed: cyber.gov.au hangs up on every automated request (even ones that look

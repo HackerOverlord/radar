@@ -247,7 +247,10 @@ html:has(#live-feed) { overflow-anchor: none; }
 .hud-btn:disabled { opacity: .4; cursor: not-allowed; }
 .hud-presets { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .7rem; }
 .hud-range { width: 100%; accent-color: var(--hud); }
-.hud-scale { display: flex; justify-content: space-between; color: var(--muted); letter-spacing: .04em; font-size: .68rem; }
+.hud-scale { position: relative; height: 1.4em; color: var(--muted); letter-spacing: .04em; font-size: .68rem; }
+/* A slider's thumb centre runs from half a thumb in from the left to half a thumb in from the right (~16 px thumb) */
+.hud-scale span { position: absolute; top: 0; white-space: nowrap;
+  left: calc(8px + (100% - 16px) * var(--at)); transform: translateX(calc(-100% * var(--at))); }
 .hud-select { background: #08121b; color: #e8f9ff; border: 1px solid var(--hud-dim); border-radius: 8px; padding: .4rem .5rem; font: inherit; max-width: 100%; }
 .hud-voice { display: flex; gap: .5rem; align-items: center; }
 .hud-voice .hud-select { flex: 1; min-width: 0; }
@@ -448,3 +451,7 @@ details.diff[open] summary::before { content: "▾ "; }
 .stopped-box{max-width:420px;background:#121821;border:1px solid #263142;border-radius:14px;padding:22px 20px;text-align:left}
 .stopped-box h2{margin:0 0 10px}
 .stopped-box p{margin:8px 0}
+
+/* AI duplicate check: note + undo button on a merged article */
+.ai-grouped { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn.small { padding: 4px 10px; font-size: .85rem; }

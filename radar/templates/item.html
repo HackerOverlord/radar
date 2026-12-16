@@ -12,6 +12,13 @@
   </div>
   {% if it.first_reported and it|followup %}<p class="note">This event was first reported {{ it.first_reported|ago }}. This article is newer coverage of it.</p>{% endif %}
   <h1>{{ it.title }}</h1>
+  {% if it.dup_checked == 2 %}
+  <form method="post" action="{{ url_for('split_story', item_id=it.id) }}" class="note ai-grouped">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    Radar's AI grouped this article with other reports of the same event.
+    <button class="btn ghost small">Not the same story</button>
+  </form>
+  {% endif %}
   {% if it.severity is not none %}
   <p class="sev-why"><b>Why {{ it.severity }}{{ ' · ' ~ it.severity|sevlabel }}:</b>
     {{ it.severity_why or 'No reason recorded. This story was scored before reasons were added.' }}
@@ -99,7 +106,7 @@
     <p class="src">First reported {{ (it.first_reported or it.published)|ago }}{% if it.outside_outlets %} · also covered by {{ it.outside_outlets }} other outlets Radar found in a look-back search{% endif %}</p>
     {% if thread %}
     <ul class="filed timeline">
-    {% for t in thread %}<li><span class="src">{{ t.published|ago }}</span><a href="{{ url_for('item', item_id=t.id) }}">{{ t.title }}</a><span class="src">{{ t.source }}</span></li>{% endfor %}
+    {% for t in thread %}<li><span class="src">{{ t.published|ago }}</span><a href="{{ url_for('item', item_id=t.id) }}">{{ t.title }}</a><span class="src">{{ t.source }}{% if t.dup_checked == 2 %} · grouped by AI{% endif %}</span></li>{% endfor %}
     </ul>
     {% endif %}
   </section>

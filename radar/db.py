@@ -157,6 +157,7 @@ MIGRATIONS = {  # columns added after the first release; added automatically to 
     "update_note": "TEXT",          # what the major development was, shown on the card
     "update_diff": "TEXT",          # JSON {"before": [...], "new": [...]}: earlier coverage vs this update
     "severity_why": "TEXT",         # one line: the facts behind the severity score
+    "dup_checked": "INTEGER DEFAULT 0",  # AI duplicate check: 0 not yet, 1 own story, 2 merged by AI, 3 split by you
 }
 
 

@@ -648,7 +648,7 @@ def thread(item, limit=12):
     if not item.get("cluster_id"):
         return []
     rows = db.connect().execute(
-        "SELECT id, title, source, url, published FROM items WHERE cluster_id = ? AND id != ? "
+        "SELECT id, title, source, url, published, dup_checked FROM items WHERE cluster_id = ? AND id != ? "
         "ORDER BY published LIMIT ?", (item["cluster_id"], item["id"], limit)).fetchall()
     return [dict(r) for r in rows]
 

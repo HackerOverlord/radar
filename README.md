@@ -17,7 +17,8 @@ It runs on your own computer, with free AI plans, and keeps your keys and data o
 
 - **One feed, no duplicates.** Articles from 20+ security and AI outlets, government cyber agencies and
   advisories are grouped into stories. A story only returns to the top when it's newly confirmed or
-  gets a **major update**, shown as a **before / what's new** comparison.
+  gets a **major update**, shown as a **before / what's new** comparison. Reports worded too differently
+  for the headline rules are caught by an **AI duplicate check**; "Not the same story" undoes a wrong merge.
 - **AI scoring with reasons.** Every story gets a 1–10 severity and a short "why", using a fixed
   rubric. Likely-big stories (actively exploited zero-days, CISA, several outlets reporting) are scored
   first.
@@ -174,6 +175,7 @@ radar/agencies.py    hourly news watch for agencies without a feed
 radar/agents.py      agent team: lead, scouts, reader, fact-checker
 radar/search.py      search tools + safe page reader (SSRF-guarded)
 radar/stories.py     grouping articles into stories, feed order, major updates, scoring priority
+radar/dedupe.py      AI duplicate check: merges repeats the headline rules missed
 radar/council.py     scoring, update checks, multi-model council, briefing
 radar/recap.py       spoken recaps, single-story recaps, questions, past recaps
 radar/llm.py         multi-provider client (OpenAI-compatible APIs)
