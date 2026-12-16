@@ -17,6 +17,6 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt pytest time-machine
       - name: Run the tests (no network or API keys needed; all AI calls are faked)
         run: pytest -q
