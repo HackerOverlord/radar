@@ -3,6 +3,7 @@
     <a class="card-link" href="{{ url_for('item', item_id=it.id) }}">
       <div class="meta">
         <span class="sev {{ it.severity|sevclass }}" data-sev-id="{{ it.id }}" title="{{ (it.severity|sevlabel) ~ (': ' ~ it.severity_why if it.severity_why else '') }}">{{ it.severity if it.severity is not none else '–' }}</span>
+        {% if it|scorestage == 'first look' %}<span class="chip score-stage" data-stage-id="{{ it.id }}" title="First score from one AI model. The council of models will review it shortly and may change it.">first look</span>{% endif %}
         <span class="chip cat-{{ it.category or 'other' }}" data-cat-id="{{ it.id }}">{{ it.category or 'other' }}</span>
         {% if it.kind == 'advisory' %}<span class="chip kit" title="Downloadable lab with the vulnerable and fixed code">🧪 sandbox kit</span>{% endif %}
         {% if it.extra and it.extra.official %}<span class="chip official" title="Posted by a trusted official account">✔ official</span>{% endif %}

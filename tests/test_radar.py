@@ -1892,7 +1892,8 @@ def test_scores_api_fills_in_cards_scored_after_the_page_loaded(env):
     db.update_item(a, severity=8, severity_why="CVSS 10", category="vuln")
     c = app.test_client(); c.post("/login", data={"password": "hunter2-but-longer"})
     got = c.get(f"/api/scores?ids={a},{b2},junk").get_json()
-    assert got == {str(a): {"severity": 8, "cls": "sev-high", "title": "High: CVSS 10", "category": "vuln"}}
+    assert {k: got[str(a)][k] for k in ("severity", "cls", "title", "category")} == {"severity": 8, "cls": "sev-high", "title": "High: CVSS 10", "category": "vuln"}
+    assert set(got) == {str(a)}
     assert c.get("/api/scores").get_json() == {}
 
 
@@ -2684,3 +2685,24 @@ def test_phone_alert_settings_like_a_pc_device(env, monkeypatch, tmp_path):
     assert not phonealert.wants({**base, "title": "[unconfirmed] AI leak", "severity": 8, "category": "ai"})
     assert not phonealert.wants({**base, "title": "Night flaw", "severity": 8, "category": "ai"})  # quiet hours
     assert phonealert.wants({**base, "title": "Night zero-day", "severity": 9, "category": "ai"})  # 9+ gets through
+
+
+def test_score_stage_labels(env):
+    from radar import db
+    from radar.web import app, score_stage
+    assert score_stage({"severity": None}) is None
+    assert score_stage({"severity": 5, "scored_by": "keywords", "analysed": 1}) is None   # has its own "pending" chip
+    assert score_stage({"severity": 4, "scored_by": "ai", "analysed": 1}) == "first look"
+    assert score_stage({"severity": 4, "scored_by": "ai", "analysed": 2}) == "final"
+    db.insert_item({"uid": "st1", "kind": "news", "source": "Global News Tech", "url": "https://g.example/a",
+                    "title": "Some personal info accessed in Alberta government cybersecurity breach"})
+    i = db.connect().execute("SELECT id FROM items WHERE uid='st1'").fetchone()[0]
+    db.update_item(i, severity=4, analysed=1, scored_by="ai", relevance=7, category="breach")
+    c = app.test_client(); c.post("/login", data={"password": "hunter2-but-longer"})
+    assert b"first look" in c.get(f"/item/{i}").data and b"first look" in c.get("/").data
+    assert c.get(f"/api/scores?ids={i}").get_json()[str(i)]["stage"] == "first look"
+    db.update_item(i, severity=5, analysed=2)
+    page = c.get(f"/item/{i}").data
+    assert b">final<" in page and b"first look" not in page
+    assert b"first look" not in c.get("/").data
+    assert c.get(f"/api/scores?ids={i}").get_json()[str(i)]["stage"] == "final"

@@ -4,7 +4,10 @@
 <a class="back js-back" href="{{ back_url }}" data-opened-id="{{ it.id }}">← Back</a>
 <article class="detail">
   <div class="meta">
-    <span class="sev big {{ it.severity|sevclass }}">{{ it.severity if it.severity is not none else '–' }}</span>
+    <span class="sev big {{ it.severity|sevclass }}" data-sev-id="{{ it.id }}">{{ it.severity if it.severity is not none else '–' }}</span>
+    {% set stage = it|scorestage %}
+    {% if stage == 'first look' %}<span class="chip score-stage" data-stage-id="{{ it.id }}" title="First score from one AI model. The council of models will review it shortly and may change it.">first look</span>
+    {% elif stage == 'final' %}<span class="chip score-stage final" title="Reviewed: this is the final score (a major new development can still update it)">final</span>{% endif %}
     <span class="chip cat-{{ it.category or 'other' }}">{{ it.category or 'other' }}</span>
     {% if it.update_note %}<span class="chip followup">↻ major update</span>
     {% elif it|followup %}<span class="chip followup">↻ follow-up</span>{% endif %}

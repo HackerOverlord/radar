@@ -246,6 +246,17 @@ def severity_guide():
     return render_template("severity.html", rubric=council.SEVERITY_RUBRIC)
 
 
+def score_stage(it):
+    """'first look' while a story's score waits for the council's review, 'final' once it's done.
+    None when unscored or keyword-guessed (those show their own "score pending" chip)."""
+    if not it or it.get("severity") is None or it.get("scored_by") == "keywords":
+        return None
+    return "final" if (it.get("analysed") or 0) >= 2 else "first look"
+
+
+app.jinja_env.filters["scorestage"] = score_stage
+
+
 @app.template_filter("followup")
 def followup(item):
     return stories.is_followup(item)
@@ -764,11 +775,12 @@ def api_scores():
     ids = [int(x) for x in (request.args.get("ids") or "").split(",") if x.strip().isdigit()][:100]
     if not ids:
         return jsonify({})
-    rows = db.connect().execute(f"SELECT id, severity, severity_why, category FROM items WHERE id IN "
-                                f"({','.join('?' * len(ids))}) AND severity IS NOT NULL", ids).fetchall()
+    rows = db.connect().execute(f"SELECT id, severity, severity_why, category, analysed, scored_by FROM items "
+                                f"WHERE id IN ({','.join('?' * len(ids))}) AND severity IS NOT NULL", ids).fetchall()
     return jsonify({str(r["id"]): {"severity": r["severity"], "cls": sevclass(r["severity"]),
                                    "title": sevlabel(r["severity"]) + (f": {r['severity_why']}" if r["severity_why"] else ""),
-                                   "category": r["category"] or "other"} for r in rows})
+                                   "category": r["category"] or "other", "stage": score_stage(dict(r)),
+                                   "why": r["severity_why"] or ""} for r in rows})
 
 
 @app.get("/api/items")

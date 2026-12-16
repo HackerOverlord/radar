@@ -460,3 +460,7 @@ details.diff[open] summary::before { content: "▾ "; }
 /* AI duplicate check: note + undo button on a merged article */
 .ai-grouped { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .btn.small { padding: 4px 10px; font-size: .85rem; }
+
+/* Score stage: "first look" (waiting for the council) / "final" (reviewed) */
+.chip.score-stage { border-style: dashed; color: var(--muted); font-size: .72rem; }
+.chip.score-stage.final { border-style: solid; color: #4caf87; border-color: rgba(76, 175, 135, .5); }

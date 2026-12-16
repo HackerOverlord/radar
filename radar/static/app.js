@@ -102,7 +102,9 @@
 
   // Cards still showing "–" get their score as soon as the AI has scored them (no reload needed)
   const refreshScores = async () => {
-    const pending = [...document.querySelectorAll("[data-sev-id]")].filter((el) => el.textContent.trim() === "–");
+    // Unscored ("–") and "first look" scores (waiting for the council's review, which may change them)
+    const pending = [...document.querySelectorAll("[data-sev-id]")].filter((el) => el.textContent.trim() === "–"
+      || document.querySelector(`[data-stage-id="${el.dataset.sevId}"]`));
     if (!pending.length || document.hidden) return;
     try {
       const r = await fetch(`/api/scores?ids=${pending.map((el) => el.dataset.sevId).join(",")}`,
@@ -113,10 +115,23 @@
         const s = scores[el.dataset.sevId];
         if (!s) return;
         el.textContent = s.severity;
-        el.className = `sev ${s.cls}`;
+        el.className = `sev ${s.cls}${el.classList.contains("big") ? " big" : ""}`;
         el.title = s.title;
         const cat = document.querySelector(`[data-cat-id="${el.dataset.sevId}"]`);
         if (cat) { cat.textContent = s.category; cat.className = `chip cat-${s.category}`; }
+        const stage = document.querySelector(`[data-stage-id="${el.dataset.sevId}"]`);
+        if (stage && s.stage === "final") {
+          // Reviewed: the story page says "final"; feed cards simply drop the "first look" label
+          if (el.classList.contains("big")) {
+            stage.textContent = "final"; stage.classList.add("final"); stage.removeAttribute("data-stage-id");
+            stage.title = "Reviewed: this is the final score (a major new development can still update it)";
+          } else { stage.remove(); }
+        } else if (!stage && s.stage === "first look" && !el.classList.contains("big")) {
+          const chip = document.createElement("span");
+          chip.className = "chip score-stage"; chip.dataset.stageId = el.dataset.sevId; chip.textContent = "first look";
+          chip.title = "First score from one AI model. The council of models will review it shortly and may change it.";
+          el.after(chip);
+        }
       });
     } catch (_) { /* offline */ }
   };
