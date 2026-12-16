@@ -160,7 +160,7 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 ## Tests
 
 ```bash
-pip install pytest && pytest -q
+pip install pytest time-machine && pytest -q
 ```
 The tests need no network or API keys: every AI call and website is faked. They also run on GitHub for
 every push.

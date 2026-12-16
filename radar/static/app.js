@@ -281,7 +281,7 @@
 // says Radar has stopped, and reloads by itself as soon as Radar is running again.
 (() => {
   if (document.body.dataset.phone !== "1") return;
-  let down = 0, shown = null, timer = null;
+  let down = 0, shown = null, timer = null, firstCheck = true;
   const show = () => {
     if (shown) return;
     shown = document.createElement("div");
@@ -290,7 +290,7 @@
     shown.innerHTML = '<div class="stopped-box"><h2>Radar has stopped</h2>'
       + "<p>It closes itself a few minutes after you leave, to save battery.</p>"
       + "<p>Tap the <b>Radar</b> widget on your home screen to start it again. This page reloads by itself once it's running.</p>"
-      + "<p class=\"src\">You can also just close this window.</p></div>";
+      + "<p class=\"src\">What's behind this message is an old saved copy of the page, so its scores and grouping may be out of date. You can also just close this window.</p></div>";
     document.body.appendChild(shown);
   };
   const check = async () => {
@@ -301,7 +301,11 @@
       down = 0;
     } catch (_) {
       down += 1;
-      if (down >= 2) show();   // two misses in a row, so a single hiccup doesn't flash it
+      // Right after opening: Radar not answering means this is an old saved copy of the page, so say so
+      // at once. Later on, wait for two misses in a row so a single hiccup doesn't flash it.
+      if (firstCheck || down >= 2) show();
+    } finally {
+      firstCheck = false;
     }
   };
   const loop = () => {
@@ -309,7 +313,7 @@
     if (document.visibilityState !== "visible") return;   // nothing runs while the window is in the background
     check().finally(() => { timer = setTimeout(loop, shown ? 5000 : 20000); });
   };
-  document.addEventListener("visibilitychange", () => { down = 0; loop(); });
-  window.addEventListener("pageshow", () => { down = 0; loop(); });
+  document.addEventListener("visibilitychange", () => { down = 0; firstCheck = true; loop(); });
+  window.addEventListener("pageshow", () => { down = 0; firstCheck = true; loop(); });
   loop();
 })();

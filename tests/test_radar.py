@@ -154,7 +154,15 @@ def fake_post(url, *a, json=None, **kw):
 
 
 @pytest.fixture()
-def env(tmp_path, monkeypatch):
+def env(tmp_path, monkeypatch, request):
+    # Many tests use fixed dates from late 2026: run them on a fixed "today" so they keep passing as time goes on
+    try:
+        import time_machine
+        traveller = time_machine.travel("2026-12-06T15:00:00+00:00", tick=True)
+        traveller.start()
+        request.addfinalizer(traveller.stop)
+    except ImportError:
+        pass
     monkeypatch.setenv("GROQ_API_KEY", "test")
     # the older tests were written for an all-Groq setup; the new routing has its own tests
     monkeypatch.setenv("TRIAGE_MODEL", "groq:openai/gpt-oss-20b")
