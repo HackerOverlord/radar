@@ -125,7 +125,7 @@ Everything is in `.env` (see `.env.example` for all options):
 - `EXTRA_FEEDS`, `EXTRA_AI_PACKAGES`: add your own feeds and watched packages. The built-in feed list
   and agency watch are in `radar/config.py` (they include some Canada-focused sources; edit freely).
 - `AGENTS_ENABLED=0` turns the web-searching scouts off. `AGENT_TOPICS` changes what they look for.
-- `RETENTION_DAYS`, `COUNCIL_MIN_RELEVANCE`, `ALERT_MIN_SEVERITY`, model choices and budgets.
+- `RETENTION_DAYS` (saved stories are kept; `UNSAVE_GRACE_DAYS` after unsaving), `COUNCIL_MIN_RELEVANCE`, `ALERT_MIN_SEVERITY`, model choices and budgets.
 
 ## Security design
 

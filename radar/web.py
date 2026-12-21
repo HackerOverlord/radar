@@ -425,7 +425,9 @@ def split_story(item_id):
 @login_required
 def star(item_id):
     it = db.get_item(item_id) or abort(404)
-    db.update_item(item_id, starred=0 if it["starred"] else 1)
+    # Unsaving starts a grace period before the 45-day cleanup can remove an old story (see db.prune)
+    db.update_item(item_id, starred=0, unstarred_at=db.now_iso()) if it["starred"] else \
+        db.update_item(item_id, starred=1, unstarred_at=None)
     if request.headers.get("X-CSRF-Token"):
         return jsonify(starred=not it["starred"])
     return redirect(request.referrer or url_for("item", item_id=item_id))

@@ -161,6 +161,8 @@ RECAP_RESERVE = float(os.environ.get("RECAP_RESERVE", "0.2"))
 FULL_COUNCIL_SEVERITY = int(os.environ.get("FULL_COUNCIL_SEVERITY", "7"))
 
 RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "45"))
+# Saved stories are never cleaned up. Unsave an old one and it stays this many more days before it can be
+UNSAVE_GRACE_DAYS = int(os.environ.get("UNSAVE_GRACE_DAYS", "7"))
 
 # --- AI council --------------------------------------------------------------
 # Every provider below speaks the OpenAI-compatible /chat/completions API, so

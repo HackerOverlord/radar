@@ -2706,3 +2706,29 @@ def test_score_stage_labels(env):
     assert b">final<" in page and b"first look" not in page
     assert b"first look" not in c.get("/").data
     assert c.get(f"/api/scores?ids={i}").get_json()[str(i)]["stage"] == "final"
+
+
+def test_unsaving_an_old_story_gives_it_a_grace_period(env):
+    from datetime import datetime, timedelta, timezone
+    from radar import db, web
+    now = datetime.now(timezone.utc)
+    db.insert_item({"uid": "old", "kind": "news", "source": "S", "url": "https://s.example/o", "title": "Old saved story",
+                    "published": (now - timedelta(days=10)).isoformat()})
+    i = db.connect().execute("SELECT id FROM items WHERE uid='old'").fetchone()[0]
+    c = web.app.test_client(); c.post("/login", data={"password": "hunter2-but-longer"})
+    with c.session_transaction() as s:
+        tok = s.get("csrf") or "x"; s["csrf"] = tok
+    c.post(f"/item/{i}/star", data={"csrf": tok})                       # save
+    old = (now - timedelta(days=200)).isoformat()
+    with db.tx() as cx:
+        cx.execute("UPDATE items SET published = ? WHERE id = ?", (old, i))
+    db.prune()
+    assert db.get_item(i)                                               # saved: kept, however old
+    c.post(f"/item/{i}/star", data={"csrf": tok})                       # unsave
+    assert db.get_item(i)["unstarred_at"]
+    db.prune()
+    assert db.get_item(i)                                               # grace period: still here
+    with db.tx() as cx:
+        cx.execute("UPDATE items SET unstarred_at = ? WHERE id = ?", ((now - timedelta(days=8)).isoformat(), i))
+    db.prune()
+    assert db.get_item(i) is None                                       # 7 days after unsaving: cleaned up

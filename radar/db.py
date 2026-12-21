@@ -157,7 +157,8 @@ MIGRATIONS = {  # columns added after the first release; added automatically to 
     "update_note": "TEXT",          # what the major development was, shown on the card
     "update_diff": "TEXT",          # JSON {"before": [...], "new": [...]}: earlier coverage vs this update
     "severity_why": "TEXT",         # one line: the facts behind the severity score
-    "dup_checked": "INTEGER DEFAULT 0",  # AI duplicate check: 0 not yet, 1 own story, 2 merged by AI, 3 split by you
+    "dup_checked": "INTEGER DEFAULT 0",
+    "unstarred_at": "TEXT",         # when you unsaved it: the cleanup waits UNSAVE_GRACE_DAYS after this  # AI duplicate check: 0 not yet, 1 own story, 2 merged by AI, 3 split by you
 }
 
 
@@ -459,6 +460,9 @@ def stats():
 def prune():
     cutoff = (datetime.now(timezone.utc) - timedelta(days=config.RETENTION_DAYS)).isoformat()
     with tx() as c:
-        c.execute("DELETE FROM items WHERE published < ? AND starred = 0", (cutoff,))
+        # Saved stories are kept forever; an unsaved one gets UNSAVE_GRACE_DAYS more before it can go
+        grace = (datetime.now(timezone.utc) - timedelta(days=config.UNSAVE_GRACE_DAYS)).isoformat()
+        c.execute("DELETE FROM items WHERE published < ? AND starred = 0 AND (unstarred_at IS NULL OR unstarred_at < ?)",
+                  (cutoff, grace))
         c.execute("DELETE FROM briefings WHERE id NOT IN (SELECT id FROM briefings ORDER BY id DESC LIMIT 200)")
         c.execute("DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT 200)")
